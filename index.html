@@ -187,7 +187,8 @@ map.on('load', () => {
       filter:['all', ['match',['get','admin_level'],lv,true,false], ['!=',['get','maritime'],1]],
       paint:{'line-color':'#fff','line-width':lebar,'line-dasharray':[3,2]}}, 'nama'));
   map.addSource('pilih', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
-  map.addLayer({id:'pilih', type:'line', source:'pilih', paint:{'line-color':'#ff3b30','line-width':3}});
+  map.addLayer({id:'pilih-alas', type:'line', source:'pilih', paint:{'line-color':'#fff','line-width':4}});
+  map.addLayer({id:'pilih', type:'line', source:'pilih', paint:{'line-color':'#e53935','line-width':3,'line-dasharray':[1.5,1.2]}});
 });
 $('batas').onchange = e => garis.forEach(id => map.setLayoutProperty(id,'visibility', e.target.checked ? 'visible' : 'none'));
 
@@ -232,6 +233,7 @@ $('q').oninput = () => {
           simpan(p.name || p.street || q, [p.city, p.state, p.country].filter(Boolean).join(', '), f.geometry.coordinates);
           map.getSource('pilih')?.setData({type:'FeatureCollection', features:[]});
           terbang(f.geometry.coordinates, 16);
+          if (p.osm_type === 'R') tampilkanBatas(p.osm_id);
         }];
       }));
     } catch {}
@@ -821,8 +823,8 @@ map.on('load', async () => {
     await pasangOverture();
     map.setLayoutProperty('ov-titik', 'icon-image', ikonPerJenis());
     for (const id of ['ov-titik','ov-nama']) {
-      map.setLayerZoomRange(id, 14, 24);
-      map.setFilter(id, ['all', ['!=', ['get','operating_status'], 'permanently_closed'], ['>=', ['to-number', ['get','confidence'], 1], 0.5]]);
+      map.setLayerZoomRange(id, 13, 24);
+      map.setFilter(id, ['all', ['!=', ['get','operating_status'], 'permanently_closed'], ['>=', ['to-number', ['get','confidence'], 1], 0.3]]);
     }
   } catch { overtureSiap = null; }
 });
@@ -839,13 +841,25 @@ function ikonPerJenis(){
     ['kereta',['train_station','railway','subway','light_rail']], ['bus',['bus_']], ['kapal',['ferry','harbor','marina']],
     ['kafe',['cafe','coffee']], ['roti',['bakery']], ['cepatsaji',['fast_food']], ['makan',['restaurant','food_court','eatery','diner']],
     ['hotel',['hotel','lodging','guest_house','hostel','resort','accommodation']],
-    ['stadion',['stadium']], ['renang',['swimming']], ['olahraga',['sport','gym','fitness']], ['park',['park','playground','garden']],
+    ['stadion',['stadium','arena','cricket','sports_complex','sports_centre','velodrome']], ['renang',['swimming']], ['olahraga',['sport','gym','fitness']], ['park',['park','playground','garden']],
     ['museum',['museum','gallery']], ['bioskop',['cinema','theater','theatre']], ['sights',['attraction','monument','landmark','zoo']],
     ['mal',['shopping_mall','shopping_center','department_store']], ['cuci',['laundry']], ['swalayan',['supermarket','grocery','convenience']],
     ['shop',['store','shop','market','retail']]
   ];
   const ikon = k => map.hasImage('pin-' + k) ? 'pin-' + k : ikonUntuk('umum');
   return ['case', ...aturan.flatMap(([k,kata]) => [['any', false, ...kata.map(x => ['in', x, teksKat])], ikon(k)]), ikonUntuk('umum')];
+}
+
+async function tampilkanBatas(id){
+  const nama = $('q').value;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/lookup?format=jsonv2&polygon_geojson=1&polygon_threshold=0.0005&osm_ids=R${id}`);
+    const d = (await r.json())[0];
+    if (!d || $('q').value !== nama || !/Polygon/.test(d.geojson.type)) return;
+    map.getSource('pilih')?.setData(d.geojson);
+    const [s,n,w,t] = d.boundingbox.map(Number);
+    map.fitBounds([[w,s],[t,n]], {padding:40, maxZoom:17, duration:2000});
+  } catch {}
 }
 </script>
 </body>
