@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Globe Satelit</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.2/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/dist/pmtiles.js"></script>
 <style>
 :root{--kartu:#fff;--teks:#1f2328;--redup:#667085;--garis:#e6e8ec;--aksen:#0b6e69}
@@ -154,7 +154,7 @@ const lapor = pesan => document.getElementById('status').textContent = pesan;
 addEventListener('error', () => lapor(t('err')));
 if (!window.maplibregl) lapor(t('err'));
 const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
-const raster = (path, attribution) => ({type:'raster', tiles:[esri+path+'/MapServer/tile/{z}/{y}/{x}'], tileSize:256, maxzoom:18, attribution});
+const raster = (path, attribution) => ({type:'raster', tiles:[esri+path+'/MapServer/tile/{z}/{y}/{x}'], tileSize:path === 'World_Imagery' && devicePixelRatio > 1.5 ? 128 : 256, maxzoom:18, attribution});
 const map = new maplibregl.Map({
   container:'map', center:[110,-3], zoom:2, maxZoom:20,
   style:{version:8, projection:{type:'globe'}, glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
@@ -366,7 +366,8 @@ function pasang3D(){
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
   const U = n => gl.getUniformLocation(prog, n);
-  const wms = (layer) => `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=4096&HEIGHT=2048&FORMAT=image/jpeg`;
+  const lebar = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 ? 8192 : 4096;
+  const wms = (layer) => `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${lebar}&HEIGHT=${lebar/2}&FORMAT=image/jpeg`;
   let dimuat = false, siapGambar = 0;
   const muat = () => {
     dimuat = true; lapor(t('wait'));
@@ -382,12 +383,15 @@ function pasang3D(){
         gl.uniform1i(U(nama), i);
         if (++siapGambar === 3) { lapor(''); gambar3D(); }
       };
-      img.onerror = () => lapor(t('fail'));
+      img.onerror = () => { // 8K gagal: coba lagi 4K
+        if (img.src.includes('WIDTH=8192')) img.src = img.src.replace('WIDTH=8192&HEIGHT=4096', 'WIDTH=4096&HEIGHT=2048');
+        else lapor(t('fail'));
+      };
       img.src = url;
     });
   };
   gambar3D = () => {
-    const z = map.getZoom(), aktif = modeBumi === 'real' && jenis === 'satelit' && z < 5.5;
+    const z = map.getZoom(), aktif = modeBumi === 'real' && jenis === 'satelit' && z < 5.5 && map.getPitch() < 1;
     if (aktif && !dimuat) muat();
     c.style.display = aktif && siapGambar === 3 ? 'block' : 'none';
     if (c.style.display === 'none') return;
@@ -414,7 +418,9 @@ function pakaiMode(x){
   try { localStorage.setItem('mode-bumi', x); } catch {}
   document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === x));
   $('baris-jam').hidden = x !== 'real';
-  map.setMaxPitch(x === 'real' ? 0 : 60);
+  map.setMaxPitch(x === 'real' ? 75 : 60);
+  if (x === 'real' && map.getZoom() < 5.5) map.setPitch(0);
+  atur3D();
   gambar3D();
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
@@ -422,6 +428,32 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
   pakaiMode(b.dataset.mode);
 });
 $('jam').oninput = () => gambar3D();
+
+// ===== 3D dekat: relief, gedung, dan langit saat zoom in di mode realistis =====
+let sudahMiring = false;
+function atur3D(){
+  if (!map.getSource('dem3d')) return;
+  const aktif = modeBumi === 'real' && jenis === 'satelit';
+  const relief = aktif && map.getZoom() >= 8;
+  if (relief !== !!map.getTerrain()) map.setTerrain(relief ? {source:'dem3d', exaggeration:1.4} : null);
+  if (map.getLayer('gedung3d')) map.setLayoutProperty('gedung3d', 'visibility', aktif ? 'visible' : 'none');
+  map.setSky(relief
+    ? {'sky-color':'#5b9bea', 'horizon-color':'#cfe4fb', 'fog-color':'#dbe9f7', 'sky-horizon-blend':0.6, 'horizon-fog-blend':0.6, 'fog-ground-blend':0.85, 'atmosphere-blend':0}
+    : {'atmosphere-blend':0});
+}
+function miringOtomatis(){
+  atur3D();
+  if (modeBumi !== 'real' || jenis !== 'satelit') { sudahMiring = false; return; }
+  const z = map.getZoom();
+  if (z >= 12 && !sudahMiring) { sudahMiring = true; map.easeTo({pitch:60, duration:900}); }
+  else if (z < 8) { sudahMiring = false; if (map.getPitch() > 0) map.easeTo({pitch:0, duration:600}); }
+}
+map.on('load', () => {
+  // sumber DEM terpisah dari hillshade, sesuai anjuran MapLibre
+  map.addSource('dem3d', {type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:14});
+  atur3D();
+});
+map.on('zoomend', miringOtomatis);
 
 let siap = false;
 const warnaGaris = {
@@ -441,6 +473,7 @@ function pakaiJenis(x){
   const atur = (id, tampak) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', tampak ? 'visible' : 'none');
   atur('foto', satelit); atur('bm', satelit); gambar3D(); atur('nama', satelit && $('label').checked);
   atur('bayang', x === 'medan');
+  atur3D();
   dasarPolos(x, $('label').checked);
   garis.forEach((id,i) => map.getLayer(id) && map.setPaintProperty(id, 'line-color', palet[i]));
   warnaiPeta();
@@ -483,6 +516,11 @@ map.on('load', () => {
   v('isi-jalan', 'line', 'transportation', {filter:jalan, layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':'#fff','line-width':lebar(0)}}, garis[0]);
   v('nama-wilayah', 'symbol', 'place', {layout:{'text-field':['coalesce',['get','name:latin'],['get','name']], 'text-font':['Noto Sans Bold'],
     'text-size':['match',['get','class'],['country','state'],15,['city'],14,12]}, paint:{'text-color':'#3c4043','text-halo-color':'#fff','text-halo-width':1.5}});
+});
+map.on('load', () => {
+  map.addLayer({id:'gedung3d', type:'fill-extrusion', source:'adm', 'source-layer':'building', minzoom:15, layout:{visibility:'none'},
+    paint:{'fill-extrusion-color':'#d9d4cc', 'fill-extrusion-height':['coalesce',['get','render_height'],6],
+      'fill-extrusion-base':['coalesce',['get','render_min_height'],0], 'fill-extrusion-opacity':0.65}});
 });
 map.on('load', () => { siap = true; pakaiJenis(jenis); });
 
