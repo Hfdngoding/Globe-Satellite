@@ -79,6 +79,7 @@ input:disabled{opacity:.4;cursor:default}
 .pin-gambar::before,.pin-foto::before{content:"";position:absolute;left:14px;bottom:0;border:10px solid transparent;border-top:13px solid #fff;border-bottom:0}
 .pin-gambar i,.pin-foto img{position:absolute;top:0;left:0;width:48px;height:48px;box-sizing:border-box;border-radius:50%;border:3px solid #fff;background:#fff center/cover no-repeat;object-fit:cover}
 .row[hidden]{display:none}
+#chips button{-webkit-tap-highlight-color:transparent}
 </style>
 </head>
 <body>
@@ -681,6 +682,33 @@ $('tema').onchange = e => {
   pakaiTema(e.target.checked ? 'dark' : 'light');
   try { localStorage.setItem('tema-globe', tema); } catch {}
 };
+
+// Tempat yang sudah dimuat tetap tampil (berkelompok) saat peta di-zoom out
+const simpanan = new Map();
+let katSimpanan = null;
+const isiSimpanan = () => map.getSource('simpanan')?.setData({type:'FeatureCollection', features:[...simpanan.values()]});
+function kumpulkan(){
+  if (!map.getSource('simpanan')) return;
+  if (katSimpanan !== filterKat) { katSimpanan = filterKat; simpanan.clear(); isiSimpanan(); }
+  if (!filterKat || map.getZoom() < 13) return;
+  const awal = simpanan.size;
+  for (const f of map.querySourceFeatures('adm', {sourceLayer:'poi', filter:map.getFilter('poi')})) {
+    const c = f.geometry.coordinates, kunci = f.properties.name + c[0].toFixed(4) + c[1].toFixed(4);
+    if (!simpanan.has(kunci) && simpanan.size < 20000) simpanan.set(kunci, {type:'Feature', geometry:{type:'Point', coordinates:c}, properties:f.properties});
+  }
+  if (simpanan.size !== awal) isiSimpanan();
+}
+map.on('load', () => {
+  map.addSource('simpanan', {type:'geojson', data:{type:'FeatureCollection', features:[]}, cluster:true, clusterRadius:45});
+  map.addLayer({id:'titik-simpanan', type:'circle', source:'simpanan', maxzoom:13,
+    paint:{'circle-color':'#0b6e69', 'circle-radius':['case',['has','point_count'],15,6], 'circle-stroke-color':'#fff', 'circle-stroke-width':2}});
+  map.addLayer({id:'angka-simpanan', type:'symbol', source:'simpanan', maxzoom:13, filter:['has','point_count'],
+    layout:{'text-field':['to-string',['get','point_count_abbreviated']], 'text-font':['Noto Sans Bold'], 'text-size':12, 'text-allow-overlap':true},
+    paint:{'text-color':'#fff'}});
+});
+map.on('idle', kumpulkan);
+map.on('click', 'titik-simpanan', e => map.easeTo({center:e.features[0].geometry.coordinates, zoom:Math.min(map.getZoom()+3, 15)}));
+document.querySelectorAll('#chips button').forEach(b => b.addEventListener('click', () => { b.blur(); kumpulkan(); }));
 </script>
 </body>
 </html>
