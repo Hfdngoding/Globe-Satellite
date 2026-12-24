@@ -74,6 +74,10 @@ a{color:var(--aksen)}
 .pilihan button[aria-pressed=true] svg{border-color:var(--aksen)}
 input:disabled{opacity:.4;cursor:default}
 @media (max-width:600px){#jenis{left:0;right:0;bottom:0;width:auto;border-radius:20px 20px 0 0}}
+#chips button[aria-pressed=true]{background:var(--aksen);color:var(--kartu)}
+.pin-foto{display:flex;flex-direction:column;align-items:center;cursor:pointer;padding:0;width:110px}
+.pin-foto img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 2px 6px #0008;background:#fff}
+.pin-foto span{font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;max-height:2.8em;overflow:hidden;text-align:center}
 </style>
 </head>
 <body>
@@ -83,7 +87,7 @@ input:disabled{opacity:.4;cursor:default}
 <button id="menu" aria-label="Menu" aria-expanded="false">☰</button>
 <form id="cari"><input type="search" id="q" autocomplete="off" placeholder="Cari tempat apa saja" aria-label="Cari tempat"><button data-t="go"></button></form>
 </div>
-<div id="chips"><button data-k="food" data-t="food"></button><button data-k="hotel" data-t="hotel"></button><button data-k="fuel" data-t="fuel"></button><button data-k="health" data-t="health"></button><button data-k="worship" data-t="worship"></button><button data-k="atm" data-t="atm"></button><button data-k="school" data-t="school"></button><button data-k="shop" data-t="shop"></button></div>
+<div id="chips"><button data-k="public" data-t="public"></button><button data-k="transport" data-t="transport"></button><button data-k="food" data-t="food"></button><button data-k="hotel" data-t="hotel"></button><button data-k="fuel" data-t="fuel"></button><button data-k="health" data-t="health"></button><button data-k="worship" data-t="worship"></button><button data-k="atm" data-t="atm"></button><button data-k="school" data-t="school"></button><button data-k="shop" data-t="shop"></button><button data-k="park" data-t="park"></button><button data-k="sights" data-t="sights"></button></div>
 <button id="lokasi" aria-label="GPS"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></button>
 <button id="lapis" aria-expanded="false"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
 <div id="jenis" hidden role="dialog" aria-labelledby="judul-jenis"><h2 id="judul-jenis" data-t="mapType"></h2><button id="tutup-jenis">✕</button>
@@ -114,7 +118,7 @@ input:disabled{opacity:.4;cursor:default}
   
 </div>
 <script>
-const T = {"en": {"ph": "Search any place", "go": "Search", "globe": "View globe", "names": "Place names", "borders": "Borders", "landsat": "Landsat, last 16 days (30 m)", "compare": "Compare:", "l1": "Country", "l2": "State/Province", "l3": "County/Regency/City", "l4": "District", "l5": "Village", "wait": "Searching…", "none": "Not found. Add a city or country.", "fail": "Search failed. Check your connection.", "zoom": "Zoom in to see Landsat.", "err": "The map could not load. Open this file in Chrome or Edge.", "saturation": "Saturation", "contrast": "Contrast", "brightness": "Brightness", "reset": "Reset colors", "food": "Food", "hotel": "Hotels", "fuel": "Fuel", "health": "Health", "worship": "Worship", "atm": "ATM & banks", "school": "Schools", "shop": "Shopping", "gps": "Location unavailable. Allow location access and open over HTTPS.", "near": "Zoom in first.", "route": "Directions", "clear": "Clear history", "share": "Share", "reviews": "Reviews on Google", "nophoto": "No free photos here.", "old": "Older imagery", "close": "Close", "dark": "Dark mode", "mapType": "Map type", "mDefault": "Default", "mSat": "Satellite", "mTerrain": "Terrain"}, "id": {"ph": "Cari tempat apa saja", "go": "Cari", "globe": "Lihat bumi", "names": "Nama tempat", "borders": "Batas wilayah", "landsat": "Landsat 16 hari terakhir (30 m)", "compare": "Bandingkan:", "l1": "Negara", "l2": "Provinsi/Negara bagian", "l3": "Kabupaten/Kota", "l4": "Kecamatan/Distrik", "l5": "Desa/Kelurahan", "wait": "Mencari…", "none": "Tidak ditemukan. Tambahkan nama kota atau negara.", "fail": "Pencarian gagal. Periksa koneksi internet.", "zoom": "Zoom lebih dekat untuk melihat Landsat.", "err": "Peta gagal dimuat. Buka file ini di Chrome atau Edge.", "saturation": "Saturasi", "contrast": "Kontras", "brightness": "Kecerahan", "reset": "Reset warna", "food": "Makan", "hotel": "Hotel", "fuel": "SPBU", "health": "Kesehatan", "worship": "Tempat ibadah", "atm": "ATM & bank", "school": "Sekolah", "shop": "Belanja", "gps": "Lokasi tidak tersedia. Izinkan akses lokasi dan buka lewat HTTPS.", "near": "Zoom lebih dekat dulu.", "route": "Rute", "clear": "Hapus riwayat", "share": "Bagikan", "reviews": "Ulasan di Google", "nophoto": "Belum ada foto gratis di sini.", "old": "Citra lama", "close": "Tutup", "dark": "Mode gelap", "mapType": "Jenis peta", "mDefault": "Default", "mSat": "Satelit", "mTerrain": "Medan"}, "zh": {"ph": "搜索任何地点", "go": "搜索", "globe": "查看地球", "names": "地名", "borders": "边界", "landsat": "Landsat 最近16天（30米）", "compare": "对比：", "l1": "国家", "l2": "省/州", "l3": "市/县", "l4": "区", "l5": "村", "wait": "正在搜索…", "none": "未找到。请加上城市或国家。", "fail": "搜索失败。请检查网络。", "zoom": "放大以查看 Landsat。", "err": "地图加载失败。请用 Chrome 或 Edge 打开此文件。", "saturation": "饱和度", "contrast": "对比度", "brightness": "亮度", "reset": "重置颜色", "food": "美食", "hotel": "酒店", "fuel": "加油站", "health": "医疗", "worship": "宗教场所", "atm": "银行和ATM", "school": "学校", "shop": "购物", "gps": "无法定位。请允许位置权限并通过 HTTPS 打开。", "near": "请先放大。", "route": "路线", "clear": "清除历史记录", "share": "分享", "reviews": "Google 评价", "nophoto": "此处暂无免费照片。", "old": "历史影像", "close": "关闭", "dark": "深色模式", "mapType": "地图类型", "mDefault": "默认", "mSat": "卫星", "mTerrain": "地形"}, "hi": {"ph": "कोई भी जगह खोजें", "go": "खोजें", "globe": "पृथ्वी देखें", "names": "स्थानों के नाम", "borders": "सीमाएँ", "landsat": "Landsat, पिछले 16 दिन (30 मी)", "compare": "तुलना करें:", "l1": "देश", "l2": "राज्य/प्रांत", "l3": "ज़िला/शहर", "l4": "तहसील", "l5": "गाँव", "wait": "खोज जारी…", "none": "नहीं मिला। शहर या देश जोड़ें।", "fail": "खोज विफल। इंटरनेट जाँचें।", "zoom": "Landsat देखने के लिए ज़ूम करें।", "err": "नक्शा लोड नहीं हुआ। इस फ़ाइल को Chrome या Edge में खोलें।", "saturation": "संतृप्ति", "contrast": "कंट्रास्ट", "brightness": "चमक", "reset": "रंग रीसेट करें", "food": "भोजन", "hotel": "होटल", "fuel": "पेट्रोल पंप", "health": "स्वास्थ्य", "worship": "पूजा स्थल", "atm": "ATM और बैंक", "school": "स्कूल", "shop": "खरीदारी", "gps": "स्थान उपलब्ध नहीं। अनुमति दें और HTTPS से खोलें।", "near": "पहले ज़ूम करें।", "route": "रास्ता", "clear": "इतिहास मिटाएँ", "share": "साझा करें", "reviews": "Google पर समीक्षाएँ", "nophoto": "यहाँ कोई मुफ़्त फ़ोटो नहीं।", "old": "पुरानी तस्वीरें", "close": "बंद करें", "dark": "डार्क मोड", "mapType": "नक्शे का प्रकार", "mDefault": "डिफ़ॉल्ट", "mSat": "सैटेलाइट", "mTerrain": "भू-भाग"}, "es": {"ph": "Busca cualquier lugar", "go": "Buscar", "globe": "Ver el globo", "names": "Nombres", "borders": "Fronteras", "landsat": "Landsat, últimos 16 días (30 m)", "compare": "Comparar:", "l1": "País", "l2": "Estado/Provincia", "l3": "Condado/Ciudad", "l4": "Distrito", "l5": "Pueblo", "wait": "Buscando…", "none": "Sin resultados. Añade ciudad o país.", "fail": "La búsqueda falló. Revisa tu conexión.", "zoom": "Acércate para ver Landsat.", "err": "No se pudo cargar el mapa. Abre este archivo en Chrome o Edge.", "saturation": "Saturación", "contrast": "Contraste", "brightness": "Brillo", "reset": "Restablecer colores", "food": "Comida", "hotel": "Hoteles", "fuel": "Gasolina", "health": "Salud", "worship": "Culto", "atm": "Cajeros y bancos", "school": "Escuelas", "shop": "Compras", "gps": "Ubicación no disponible. Permite el acceso y abre por HTTPS.", "near": "Acércate primero.", "route": "Cómo llegar", "clear": "Borrar historial", "share": "Compartir", "reviews": "Opiniones en Google", "nophoto": "No hay fotos libres aquí.", "old": "Imágenes antiguas", "close": "Cerrar", "dark": "Modo oscuro", "mapType": "Tipo de mapa", "mDefault": "Predeterminado", "mSat": "Satélite", "mTerrain": "Relieve"}, "fr": {"ph": "Rechercher un lieu", "go": "Rechercher", "globe": "Voir le globe", "names": "Noms des lieux", "borders": "Frontières", "landsat": "Landsat, 16 derniers jours (30 m)", "compare": "Comparer :", "l1": "Pays", "l2": "État/Province", "l3": "Comté/Ville", "l4": "District", "l5": "Village", "wait": "Recherche…", "none": "Introuvable. Ajoutez une ville ou un pays.", "fail": "Échec de la recherche. Vérifiez la connexion.", "zoom": "Zoomez pour voir Landsat.", "err": "La carte n’a pas pu se charger. Ouvrez ce fichier dans Chrome ou Edge.", "saturation": "Saturation", "contrast": "Contraste", "brightness": "Luminosité", "reset": "Réinitialiser", "food": "Restaurants", "hotel": "Hôtels", "fuel": "Carburant", "health": "Santé", "worship": "Lieux de culte", "atm": "Banques", "school": "Écoles", "shop": "Courses", "gps": "Position indisponible. Autorisez l’accès et ouvrez en HTTPS.", "near": "Zoomez d’abord.", "route": "Itinéraire", "clear": "Effacer l’historique", "share": "Partager", "reviews": "Avis sur Google", "nophoto": "Aucune photo libre ici.", "old": "Anciennes images", "close": "Fermer", "dark": "Mode sombre", "mapType": "Type de carte", "mDefault": "Par défaut", "mSat": "Satellite", "mTerrain": "Relief"}, "ar": {"ph": "ابحث عن أي مكان", "go": "بحث", "globe": "عرض الكرة الأرضية", "names": "أسماء الأماكن", "borders": "الحدود", "landsat": "Landsat آخر 16 يومًا (30 م)", "compare": "قارن:", "l1": "الدولة", "l2": "الولاية/المقاطعة", "l3": "المحافظة/المدينة", "l4": "الناحية", "l5": "القرية", "wait": "جارٍ البحث…", "none": "لا نتائج. أضف اسم المدينة أو الدولة.", "fail": "فشل البحث. تحقق من الاتصال.", "zoom": "قرّب لرؤية Landsat.", "err": "تعذر تحميل الخريطة. افتح الملف في Chrome أو Edge.", "saturation": "التشبع", "contrast": "التباين", "brightness": "السطوع", "reset": "إعادة ضبط الألوان", "food": "مطاعم", "hotel": "فنادق", "fuel": "وقود", "health": "صحة", "worship": "دور العبادة", "atm": "صراف وبنوك", "school": "مدارس", "shop": "تسوق", "gps": "الموقع غير متاح. اسمح بالوصول وافتح عبر HTTPS.", "near": "قرّب أولاً.", "route": "الاتجاهات", "clear": "مسح السجل", "share": "مشاركة", "reviews": "التقييمات على Google", "nophoto": "لا توجد صور مجانية هنا.", "old": "صور أقدم", "close": "إغلاق", "dark": "الوضع الداكن", "mapType": "نوع الخريطة", "mDefault": "تلقائي", "mSat": "قمر صناعي", "mTerrain": "تضاريس"}, "pt": {"ph": "Pesquise qualquer lugar", "go": "Pesquisar", "globe": "Ver o globo", "names": "Nomes dos locais", "borders": "Fronteiras", "landsat": "Landsat, últimos 16 dias (30 m)", "compare": "Comparar:", "l1": "País", "l2": "Estado/Província", "l3": "Município/Cidade", "l4": "Distrito", "l5": "Vila", "wait": "Pesquisando…", "none": "Não encontrado. Acrescente cidade ou país.", "fail": "A pesquisa falhou. Verifique a conexão.", "zoom": "Aproxime para ver o Landsat.", "err": "O mapa não carregou. Abra este arquivo no Chrome ou Edge.", "saturation": "Saturação", "contrast": "Contraste", "brightness": "Brilho", "reset": "Redefinir cores", "food": "Comida", "hotel": "Hotéis", "fuel": "Combustível", "health": "Saúde", "worship": "Culto", "atm": "Bancos e ATM", "school": "Escolas", "shop": "Compras", "gps": "Localização indisponível. Permita o acesso e abra via HTTPS.", "near": "Aproxime primeiro.", "route": "Rotas", "clear": "Limpar histórico", "share": "Compartilhar", "reviews": "Avaliações no Google", "nophoto": "Sem fotos livres aqui.", "old": "Imagens antigas", "close": "Fechar", "dark": "Modo escuro", "mapType": "Tipo de mapa", "mDefault": "Padrão", "mSat": "Satélite", "mTerrain": "Relevo"}, "ru": {"ph": "Поиск любого места", "go": "Найти", "globe": "Показать глобус", "names": "Названия", "borders": "Границы", "landsat": "Landsat за 16 дней (30 м)", "compare": "Сравнить:", "l1": "Страна", "l2": "Регион/Штат", "l3": "Район/Город", "l4": "Округ", "l5": "Село", "wait": "Поиск…", "none": "Не найдено. Добавьте город или страну.", "fail": "Ошибка поиска. Проверьте интернет.", "zoom": "Приблизьте, чтобы увидеть Landsat.", "err": "Карта не загрузилась. Откройте файл в Chrome или Edge.", "saturation": "Насыщенность", "contrast": "Контраст", "brightness": "Яркость", "reset": "Сбросить цвета", "food": "Еда", "hotel": "Отели", "fuel": "АЗС", "health": "Здоровье", "worship": "Храмы", "atm": "Банки", "school": "Школы", "shop": "Магазины", "gps": "Геолокация недоступна. Разрешите доступ и откройте по HTTPS.", "near": "Сначала приблизьте.", "route": "Маршрут", "clear": "Очистить историю", "share": "Поделиться", "reviews": "Отзывы в Google", "nophoto": "Здесь нет свободных фото.", "old": "Старые снимки", "close": "Закрыть", "dark": "Тёмная тема", "mapType": "Тип карты", "mDefault": "Обычная", "mSat": "Спутник", "mTerrain": "Рельеф"}, "ja": {"ph": "場所を検索", "go": "検索", "globe": "地球を表示", "names": "地名", "borders": "境界線", "landsat": "Landsat 直近16日（30m）", "compare": "比較：", "l1": "国", "l2": "州・都道府県", "l3": "郡・市", "l4": "区", "l5": "村", "wait": "検索中…", "none": "見つかりません。市や国を追加してください。", "fail": "検索に失敗しました。接続を確認してください。", "zoom": "拡大すると Landsat が表示されます。", "err": "地図を読み込めません。Chrome か Edge で開いてください。", "saturation": "彩度", "contrast": "コントラスト", "brightness": "明るさ", "reset": "色をリセット", "food": "飲食", "hotel": "ホテル", "fuel": "給油所", "health": "医療", "worship": "礼拝所", "atm": "銀行・ATM", "school": "学校", "shop": "買い物", "gps": "現在地を取得できません。許可して HTTPS で開いてください。", "near": "先に拡大してください。", "route": "経路", "clear": "履歴を消去", "share": "共有", "reviews": "Googleの口コミ", "nophoto": "無料の写真はありません。", "old": "過去の画像", "close": "閉じる", "dark": "ダークモード", "mapType": "地図の種類", "mDefault": "デフォルト", "mSat": "航空写真", "mTerrain": "地形"}};
+const T = {"en": {"ph": "Search any place", "go": "Search", "globe": "View globe", "names": "Place names", "borders": "Borders", "landsat": "Landsat, last 16 days (30 m)", "compare": "Compare:", "l1": "Country", "l2": "State/Province", "l3": "County/Regency/City", "l4": "District", "l5": "Village", "wait": "Searching…", "none": "Not found. Add a city or country.", "fail": "Search failed. Check your connection.", "zoom": "Zoom in to see Landsat.", "err": "The map could not load. Open this file in Chrome or Edge.", "saturation": "Saturation", "contrast": "Contrast", "brightness": "Brightness", "reset": "Reset colors", "food": "Food", "hotel": "Hotels", "fuel": "Fuel", "health": "Health", "worship": "Worship", "atm": "ATM & banks", "school": "Schools", "shop": "Shopping", "gps": "Location unavailable. Allow location access and open over HTTPS.", "near": "Zoom in first.", "route": "Directions", "clear": "Clear history", "share": "Share", "reviews": "Reviews on Google", "nophoto": "No free photos here.", "old": "Older imagery", "close": "Close", "dark": "Dark mode", "mapType": "Map type", "mDefault": "Default", "mSat": "Satellite", "mTerrain": "Terrain", "public": "Public services", "transport": "Transport", "park": "Parks & sports", "sights": "Attractions", "other": "Other places"}, "id": {"ph": "Cari tempat apa saja", "go": "Cari", "globe": "Lihat bumi", "names": "Nama tempat", "borders": "Batas wilayah", "landsat": "Landsat 16 hari terakhir (30 m)", "compare": "Bandingkan:", "l1": "Negara", "l2": "Provinsi/Negara bagian", "l3": "Kabupaten/Kota", "l4": "Kecamatan/Distrik", "l5": "Desa/Kelurahan", "wait": "Mencari…", "none": "Tidak ditemukan. Tambahkan nama kota atau negara.", "fail": "Pencarian gagal. Periksa koneksi internet.", "zoom": "Zoom lebih dekat untuk melihat Landsat.", "err": "Peta gagal dimuat. Buka file ini di Chrome atau Edge.", "saturation": "Saturasi", "contrast": "Kontras", "brightness": "Kecerahan", "reset": "Reset warna", "food": "Makan", "hotel": "Hotel", "fuel": "SPBU", "health": "Kesehatan", "worship": "Tempat ibadah", "atm": "ATM & bank", "school": "Sekolah", "shop": "Belanja", "gps": "Lokasi tidak tersedia. Izinkan akses lokasi dan buka lewat HTTPS.", "near": "Zoom lebih dekat dulu.", "route": "Rute", "clear": "Hapus riwayat", "share": "Bagikan", "reviews": "Ulasan di Google", "nophoto": "Belum ada foto gratis di sini.", "old": "Citra lama", "close": "Tutup", "dark": "Mode gelap", "mapType": "Jenis peta", "mDefault": "Default", "mSat": "Satelit", "mTerrain": "Medan", "public": "Layanan publik", "transport": "Transportasi", "park": "Taman & olahraga", "sights": "Wisata", "other": "Tempat lain"}, "zh": {"ph": "搜索任何地点", "go": "搜索", "globe": "查看地球", "names": "地名", "borders": "边界", "landsat": "Landsat 最近16天（30米）", "compare": "对比：", "l1": "国家", "l2": "省/州", "l3": "市/县", "l4": "区", "l5": "村", "wait": "正在搜索…", "none": "未找到。请加上城市或国家。", "fail": "搜索失败。请检查网络。", "zoom": "放大以查看 Landsat。", "err": "地图加载失败。请用 Chrome 或 Edge 打开此文件。", "saturation": "饱和度", "contrast": "对比度", "brightness": "亮度", "reset": "重置颜色", "food": "美食", "hotel": "酒店", "fuel": "加油站", "health": "医疗", "worship": "宗教场所", "atm": "银行和ATM", "school": "学校", "shop": "购物", "gps": "无法定位。请允许位置权限并通过 HTTPS 打开。", "near": "请先放大。", "route": "路线", "clear": "清除历史记录", "share": "分享", "reviews": "Google 评价", "nophoto": "此处暂无免费照片。", "old": "历史影像", "close": "关闭", "dark": "深色模式", "mapType": "地图类型", "mDefault": "默认", "mSat": "卫星", "mTerrain": "地形", "public": "公共服务", "transport": "交通", "park": "公园和运动", "sights": "景点", "other": "其他地点"}, "hi": {"ph": "कोई भी जगह खोजें", "go": "खोजें", "globe": "पृथ्वी देखें", "names": "स्थानों के नाम", "borders": "सीमाएँ", "landsat": "Landsat, पिछले 16 दिन (30 मी)", "compare": "तुलना करें:", "l1": "देश", "l2": "राज्य/प्रांत", "l3": "ज़िला/शहर", "l4": "तहसील", "l5": "गाँव", "wait": "खोज जारी…", "none": "नहीं मिला। शहर या देश जोड़ें।", "fail": "खोज विफल। इंटरनेट जाँचें।", "zoom": "Landsat देखने के लिए ज़ूम करें।", "err": "नक्शा लोड नहीं हुआ। इस फ़ाइल को Chrome या Edge में खोलें।", "saturation": "संतृप्ति", "contrast": "कंट्रास्ट", "brightness": "चमक", "reset": "रंग रीसेट करें", "food": "भोजन", "hotel": "होटल", "fuel": "पेट्रोल पंप", "health": "स्वास्थ्य", "worship": "पूजा स्थल", "atm": "ATM और बैंक", "school": "स्कूल", "shop": "खरीदारी", "gps": "स्थान उपलब्ध नहीं। अनुमति दें और HTTPS से खोलें।", "near": "पहले ज़ूम करें।", "route": "रास्ता", "clear": "इतिहास मिटाएँ", "share": "साझा करें", "reviews": "Google पर समीक्षाएँ", "nophoto": "यहाँ कोई मुफ़्त फ़ोटो नहीं।", "old": "पुरानी तस्वीरें", "close": "बंद करें", "dark": "डार्क मोड", "mapType": "नक्शे का प्रकार", "mDefault": "डिफ़ॉल्ट", "mSat": "सैटेलाइट", "mTerrain": "भू-भाग", "public": "सार्वजनिक सेवाएँ", "transport": "परिवहन", "park": "पार्क और खेल", "sights": "दर्शनीय स्थल", "other": "अन्य स्थान"}, "es": {"ph": "Busca cualquier lugar", "go": "Buscar", "globe": "Ver el globo", "names": "Nombres", "borders": "Fronteras", "landsat": "Landsat, últimos 16 días (30 m)", "compare": "Comparar:", "l1": "País", "l2": "Estado/Provincia", "l3": "Condado/Ciudad", "l4": "Distrito", "l5": "Pueblo", "wait": "Buscando…", "none": "Sin resultados. Añade ciudad o país.", "fail": "La búsqueda falló. Revisa tu conexión.", "zoom": "Acércate para ver Landsat.", "err": "No se pudo cargar el mapa. Abre este archivo en Chrome o Edge.", "saturation": "Saturación", "contrast": "Contraste", "brightness": "Brillo", "reset": "Restablecer colores", "food": "Comida", "hotel": "Hoteles", "fuel": "Gasolina", "health": "Salud", "worship": "Culto", "atm": "Cajeros y bancos", "school": "Escuelas", "shop": "Compras", "gps": "Ubicación no disponible. Permite el acceso y abre por HTTPS.", "near": "Acércate primero.", "route": "Cómo llegar", "clear": "Borrar historial", "share": "Compartir", "reviews": "Opiniones en Google", "nophoto": "No hay fotos libres aquí.", "old": "Imágenes antiguas", "close": "Cerrar", "dark": "Modo oscuro", "mapType": "Tipo de mapa", "mDefault": "Predeterminado", "mSat": "Satélite", "mTerrain": "Relieve", "public": "Servicios públicos", "transport": "Transporte", "park": "Parques y deporte", "sights": "Atracciones", "other": "Otros lugares"}, "fr": {"ph": "Rechercher un lieu", "go": "Rechercher", "globe": "Voir le globe", "names": "Noms des lieux", "borders": "Frontières", "landsat": "Landsat, 16 derniers jours (30 m)", "compare": "Comparer :", "l1": "Pays", "l2": "État/Province", "l3": "Comté/Ville", "l4": "District", "l5": "Village", "wait": "Recherche…", "none": "Introuvable. Ajoutez une ville ou un pays.", "fail": "Échec de la recherche. Vérifiez la connexion.", "zoom": "Zoomez pour voir Landsat.", "err": "La carte n’a pas pu se charger. Ouvrez ce fichier dans Chrome ou Edge.", "saturation": "Saturation", "contrast": "Contraste", "brightness": "Luminosité", "reset": "Réinitialiser", "food": "Restaurants", "hotel": "Hôtels", "fuel": "Carburant", "health": "Santé", "worship": "Lieux de culte", "atm": "Banques", "school": "Écoles", "shop": "Courses", "gps": "Position indisponible. Autorisez l’accès et ouvrez en HTTPS.", "near": "Zoomez d’abord.", "route": "Itinéraire", "clear": "Effacer l’historique", "share": "Partager", "reviews": "Avis sur Google", "nophoto": "Aucune photo libre ici.", "old": "Anciennes images", "close": "Fermer", "dark": "Mode sombre", "mapType": "Type de carte", "mDefault": "Par défaut", "mSat": "Satellite", "mTerrain": "Relief", "public": "Services publics", "transport": "Transports", "park": "Parcs et sports", "sights": "Attractions", "other": "Autres lieux"}, "ar": {"ph": "ابحث عن أي مكان", "go": "بحث", "globe": "عرض الكرة الأرضية", "names": "أسماء الأماكن", "borders": "الحدود", "landsat": "Landsat آخر 16 يومًا (30 م)", "compare": "قارن:", "l1": "الدولة", "l2": "الولاية/المقاطعة", "l3": "المحافظة/المدينة", "l4": "الناحية", "l5": "القرية", "wait": "جارٍ البحث…", "none": "لا نتائج. أضف اسم المدينة أو الدولة.", "fail": "فشل البحث. تحقق من الاتصال.", "zoom": "قرّب لرؤية Landsat.", "err": "تعذر تحميل الخريطة. افتح الملف في Chrome أو Edge.", "saturation": "التشبع", "contrast": "التباين", "brightness": "السطوع", "reset": "إعادة ضبط الألوان", "food": "مطاعم", "hotel": "فنادق", "fuel": "وقود", "health": "صحة", "worship": "دور العبادة", "atm": "صراف وبنوك", "school": "مدارس", "shop": "تسوق", "gps": "الموقع غير متاح. اسمح بالوصول وافتح عبر HTTPS.", "near": "قرّب أولاً.", "route": "الاتجاهات", "clear": "مسح السجل", "share": "مشاركة", "reviews": "التقييمات على Google", "nophoto": "لا توجد صور مجانية هنا.", "old": "صور أقدم", "close": "إغلاق", "dark": "الوضع الداكن", "mapType": "نوع الخريطة", "mDefault": "تلقائي", "mSat": "قمر صناعي", "mTerrain": "تضاريس", "public": "الخدمات العامة", "transport": "النقل", "park": "الحدائق والرياضة", "sights": "معالم", "other": "أماكن أخرى"}, "pt": {"ph": "Pesquise qualquer lugar", "go": "Pesquisar", "globe": "Ver o globo", "names": "Nomes dos locais", "borders": "Fronteiras", "landsat": "Landsat, últimos 16 dias (30 m)", "compare": "Comparar:", "l1": "País", "l2": "Estado/Província", "l3": "Município/Cidade", "l4": "Distrito", "l5": "Vila", "wait": "Pesquisando…", "none": "Não encontrado. Acrescente cidade ou país.", "fail": "A pesquisa falhou. Verifique a conexão.", "zoom": "Aproxime para ver o Landsat.", "err": "O mapa não carregou. Abra este arquivo no Chrome ou Edge.", "saturation": "Saturação", "contrast": "Contraste", "brightness": "Brilho", "reset": "Redefinir cores", "food": "Comida", "hotel": "Hotéis", "fuel": "Combustível", "health": "Saúde", "worship": "Culto", "atm": "Bancos e ATM", "school": "Escolas", "shop": "Compras", "gps": "Localização indisponível. Permita o acesso e abra via HTTPS.", "near": "Aproxime primeiro.", "route": "Rotas", "clear": "Limpar histórico", "share": "Compartilhar", "reviews": "Avaliações no Google", "nophoto": "Sem fotos livres aqui.", "old": "Imagens antigas", "close": "Fechar", "dark": "Modo escuro", "mapType": "Tipo de mapa", "mDefault": "Padrão", "mSat": "Satélite", "mTerrain": "Relevo", "public": "Serviços públicos", "transport": "Transporte", "park": "Parques e esporte", "sights": "Atrações", "other": "Outros locais"}, "ru": {"ph": "Поиск любого места", "go": "Найти", "globe": "Показать глобус", "names": "Названия", "borders": "Границы", "landsat": "Landsat за 16 дней (30 м)", "compare": "Сравнить:", "l1": "Страна", "l2": "Регион/Штат", "l3": "Район/Город", "l4": "Округ", "l5": "Село", "wait": "Поиск…", "none": "Не найдено. Добавьте город или страну.", "fail": "Ошибка поиска. Проверьте интернет.", "zoom": "Приблизьте, чтобы увидеть Landsat.", "err": "Карта не загрузилась. Откройте файл в Chrome или Edge.", "saturation": "Насыщенность", "contrast": "Контраст", "brightness": "Яркость", "reset": "Сбросить цвета", "food": "Еда", "hotel": "Отели", "fuel": "АЗС", "health": "Здоровье", "worship": "Храмы", "atm": "Банки", "school": "Школы", "shop": "Магазины", "gps": "Геолокация недоступна. Разрешите доступ и откройте по HTTPS.", "near": "Сначала приблизьте.", "route": "Маршрут", "clear": "Очистить историю", "share": "Поделиться", "reviews": "Отзывы в Google", "nophoto": "Здесь нет свободных фото.", "old": "Старые снимки", "close": "Закрыть", "dark": "Тёмная тема", "mapType": "Тип карты", "mDefault": "Обычная", "mSat": "Спутник", "mTerrain": "Рельеф", "public": "Госуслуги", "transport": "Транспорт", "park": "Парки и спорт", "sights": "Достопримечательности", "other": "Другие места"}, "ja": {"ph": "場所を検索", "go": "検索", "globe": "地球を表示", "names": "地名", "borders": "境界線", "landsat": "Landsat 直近16日（30m）", "compare": "比較：", "l1": "国", "l2": "州・都道府県", "l3": "郡・市", "l4": "区", "l5": "村", "wait": "検索中…", "none": "見つかりません。市や国を追加してください。", "fail": "検索に失敗しました。接続を確認してください。", "zoom": "拡大すると Landsat が表示されます。", "err": "地図を読み込めません。Chrome か Edge で開いてください。", "saturation": "彩度", "contrast": "コントラスト", "brightness": "明るさ", "reset": "色をリセット", "food": "飲食", "hotel": "ホテル", "fuel": "給油所", "health": "医療", "worship": "礼拝所", "atm": "銀行・ATM", "school": "学校", "shop": "買い物", "gps": "現在地を取得できません。許可して HTTPS で開いてください。", "near": "先に拡大してください。", "route": "経路", "clear": "履歴を消去", "share": "共有", "reviews": "Googleの口コミ", "nophoto": "無料の写真はありません。", "old": "過去の画像", "close": "閉じる", "dark": "ダークモード", "mapType": "地図の種類", "mDefault": "デフォルト", "mSat": "航空写真", "mTerrain": "地形", "public": "公共サービス", "transport": "交通", "park": "公園・スポーツ", "sights": "観光", "other": "その他"}};
 const awal = (navigator.language || 'en').slice(0,2);
 let bhs = T[awal] ? awal : 'en';
 const t = k => T[bhs][k];
@@ -141,7 +145,7 @@ const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
 const raster = (path, attribution) => ({type:'raster', tiles:[esri+path+'/MapServer/tile/{z}/{y}/{x}'], tileSize:256, maxzoom:18, attribution});
 const map = new maplibregl.Map({
   container:'map', center:[110,-3], zoom:2, maxZoom:20,
-  style:{version:8, projection:{type:'globe'},
+  style:{version:8, projection:{type:'globe'}, glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources:{foto:raster('World_Imagery','Citra: Esri, Maxar, Earthstar Geographics'), nama:raster('Reference/World_Boundaries_and_Places','Esri'),
       jalan:raster('World_Street_Map','Peta: Esri, HERE, Garmin, OpenStreetMap'), topo:raster('World_Topo_Map','Peta: Esri, HERE, Garmin, FAO, USGS'),
       dem:{type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:14, attribution:'Elevasi: Mapzen, AWS Terrain Tiles'}},
@@ -269,32 +273,6 @@ $('lokasi').onclick = () => {
     () => lapor(t('gps')), {enableHighAccuracy:true, timeout:15000});
 };
 
-const kategori = {"food": "\"amenity\"~\"^(restaurant|cafe|fast_food)$\"", "hotel": "\"tourism\"~\"^(hotel|guest_house|hostel)$\"", "fuel": "\"amenity\"=\"fuel\"", "health": "\"amenity\"~\"^(hospital|clinic|pharmacy)$\"", "worship": "\"amenity\"=\"place_of_worship\"", "atm": "\"amenity\"~\"^(atm|bank)$\"", "school": "\"amenity\"~\"^(school|university)$\"", "shop": "\"shop\"~\"^(mall|supermarket|convenience)$\""};
-let penanda = [], minta = 0;
-document.querySelectorAll('#chips button').forEach(btn => btn.onclick = async () => {
-  const no = ++minta;
-  penanda.forEach(m => m.remove()); penanda = [];
-  if (map.getZoom() < 13) return lapor(t('near'));
-  lapor(t('wait'));
-  const b = map.getBounds();
-  const q = `[out:json][timeout:20];nwr[${kategori[btn.dataset.k]}](${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()});out center 80;`;
-  try {
-    const r = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body:new URLSearchParams({data:q})});
-    const data = (await r.json()).elements;
-    if (no !== minta) return;
-    lapor(data.length ? '' : t('none'));
-    penanda = data.map(d => {
-      const lat = d.lat ?? d.center.lat, lon = d.lon ?? d.center.lon, info = d.tags || {};
-      const isi = document.createElement('div');
-      for (const teks of [info.name || t(btn.dataset.k), info['addr:street'], info.opening_hours, info.phone]) {
-        if (teks) isi.append(Object.assign(document.createElement('div'), {textContent:teks}));
-      }
-      isi.append(Object.assign(document.createElement('a'), {textContent:t('route'), target:'_blank', href:`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`}));
-      return new maplibregl.Marker({color:'#ea4335', scale:0.7}).setLngLat([lon,lat]).setPopup(new maplibregl.Popup().setDOMContent(isi)).addTo(map);
-    });
-  } catch { if (no === minta) lapor(t('fail')); }
-});
-
 function gibs(id, path, sumberMax, layerMax){
   map.addSource(id, {type:'raster', tileSize:256, maxzoom:sumberMax, attribution:'NASA GIBS', tiles:['https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/' + path]});
   map.addLayer({id, type:'raster', source:id, maxzoom:layerMax, paint:{'raster-opacity':['interpolate',['linear'],['zoom'],layerMax-2,1,layerMax,0]}}, map.getLayer('batas-negara') ? 'batas-negara' : 'nama');
@@ -326,6 +304,7 @@ function pakaiJenis(x){
   atur('foto', satelit); atur('bm', satelit); atur('nama', satelit && $('label').checked);
   atur('jalan', x === 'default'); atur('topo', x === 'medan'); atur('bayang', x === 'medan');
   garis.forEach((id,i) => map.getLayer(id) && map.setPaintProperty(id, 'line-color', palet[i]));
+  warnaiPeta();
 }
 const bukaJenis = buka => { $('jenis').hidden = !buka; $('lapis').setAttribute('aria-expanded', buka); $('lapis').setAttribute('aria-label', t('mapType')); $('tutup-jenis').setAttribute('aria-label', t('close')); };
 $('lapis').onclick = () => bukaJenis($('jenis').hidden);
@@ -339,6 +318,132 @@ addEventListener('keydown', e => e.key === 'Escape' && bukaJenis(false));
 bukaJenis(false);
 pakaiJenis(jenis);
 map.on('load', () => { siap = true; pakaiJenis(jenis); });
+
+// ===== Tempat di sekitar: muncul otomatis dari data OpenStreetMap =====
+// kategori: [warna, ikon, daftar class/subclass]
+const KAT = {
+  food:['#e8710a','🍴',['restaurant','fast_food','cafe','food_court','bakery','bar','pub','beer','ice_cream','biergarten','confectionery']],
+  hotel:['#e0489e','🛏',['lodging','hotel','guest_house','hostel','motel','apartment']],
+  fuel:['#5f6368','⛽',['fuel','charging_station']],
+  health:['#d93025','✚',['hospital','clinic','doctors','dentist','pharmacy','veterinary','nursing_home','chemist']],
+  worship:['#8d6e63','🛐',['place_of_worship']],
+  atm:['#3f51b5','🏧',['bank','atm','bureau_de_change']],
+  school:['#00838f','🎓',['school','college','university','kindergarten','library']],
+  public:['#1a73e8','🏛',['police','fire_station','post','post_office','town_hall','townhall','courthouse','community_centre','public_building','government','diplomatic','toilets','drinking_water','recycling','prison']],
+  transport:['#1967d2','🚉',['railway','station','halt','subway','tram_stop','bus','bus_stop','bus_station','ferry_terminal','harbor','aerialway','parking','taxi']],
+  shop:['#1558d6','🛍',['shop','grocery','supermarket','mall','convenience','department_store','marketplace','clothing_store','alcohol_shop','laundry','car']],
+  park:['#188038','🌳',['park','garden','playground','stadium','pitch','sports_centre','swimming_pool','water_park','golf','golf_course','dog_park','fitness_centre']],
+  sights:['#9334e6','📷',['attraction','museum','art_gallery','gallery','zoo','theme_park','monument','castle','ruins','cinema','theatre','arts_centre','viewpoint','music','cemetery']],
+  other:['#70757a','•',[]]
+};
+const kelompok = prop => ['match', ['get',prop], ...Object.entries(KAT).filter(([,v]) => v[2].length).flatMap(([k,v]) => [v[2],k])];
+const ekspresiKat = [...kelompok('subclass'), [...kelompok('class'), 'other']];
+const namaTempat = ['coalesce',['get','name:latin'],['get','name']];
+let filterKat = null;
+
+function ikonPeniti(warnaIsi, simbol){
+  const c = document.createElement('canvas'); c.width = 56; c.height = 66;
+  const x = c.getContext('2d');
+  x.shadowColor = '#0007'; x.shadowBlur = 4; x.shadowOffsetY = 2;
+  x.fillStyle = '#fff';
+  x.beginPath(); x.moveTo(14,44); x.lineTo(28,62); x.lineTo(42,44); x.fill();
+  x.beginPath(); x.arc(28,27,24,0,7); x.fill();
+  x.shadowColor = 'transparent'; x.fillStyle = warnaIsi;
+  x.beginPath(); x.arc(28,27,20,0,7); x.fill();
+  x.fillStyle = '#fff'; x.font = '22px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(simbol,28,29);
+  return x.getImageData(0,0,56,66);
+}
+
+function warnaiPeta(){
+  if (!map.getLayer('poi')) return;
+  const satelit = jenis === 'satelit';
+  map.setPaintProperty('poi','text-color', satelit ? '#fff' : ['match', ekspresiKat, ...Object.entries(KAT).filter(([k]) => k !== 'other').flatMap(([k,v]) => [k,v[0]]), '#3c4043']);
+  map.setPaintProperty('poi','text-halo-color', satelit ? '#000' : '#fff');
+  map.setLayoutProperty('nama-jalan','visibility', satelit && $('label').checked ? 'visible' : 'none');
+  map.setLayoutProperty('poi','visibility','visible');
+}
+
+map.on('load', () => {
+  for (const [k,[w,simbol]] of Object.entries(KAT)) map.addImage('pin-' + k, ikonPeniti(w, simbol), {pixelRatio:2});
+  map.addLayer({id:'rel', type:'line', source:'adm', 'source-layer':'transportation', minzoom:11,
+    filter:['match',['get','class'],['rail','transit'],true,false],
+    paint:{'line-color':'#e53935','line-width':['interpolate',['linear'],['zoom'],11,1,17,4]}});
+  map.addLayer({id:'nama-jalan', type:'symbol', source:'adm', 'source-layer':'transportation_name', minzoom:13,
+    layout:{'symbol-placement':'line', 'text-field':namaTempat, 'text-font':['Noto Sans Regular'], 'text-size':12},
+    paint:{'text-color':'#fff','text-halo-color':'#000','text-halo-width':1.4}});
+  map.addLayer({id:'poi', type:'symbol', source:'adm', 'source-layer':'poi', minzoom:13,
+    filter:['has','name'],
+    layout:{'icon-image':['concat','pin-',ekspresiKat], 'icon-anchor':'bottom', 'icon-size':['interpolate',['linear'],['zoom'],13,0.75,17,1],
+      'symbol-sort-key':['coalesce',['get','rank'],999],
+      'text-field':namaTempat, 'text-font':['Noto Sans Bold'], 'text-size':12, 'text-anchor':'top', 'text-offset':[0,0.2], 'text-max-width':9, 'text-optional':true},
+    paint:{'text-halo-width':1.5}});
+  warnaiPeta();
+});
+
+$('label').addEventListener('change', warnaiPeta);
+
+// Ketuk tempat untuk melihat kartu, rute, foto, dan detail
+map.on('click','poi', async e => {
+  const f = e.features[0], p = f.properties, titik = f.geometry.coordinates.slice(0,2);
+  const kat = Object.keys(KAT).find(k => KAT[k][2].includes(p.subclass)) || Object.keys(KAT).find(k => KAT[k][2].includes(p.class)) || 'other';
+  const nama = p['name:latin'] || p.name;
+  buka(nama, t(kat), titik);
+  const no = nomorKartu;
+  try {
+    const q = `[out:json][timeout:10];nwr(around:60,${titik[1]},${titik[0]})["name"=${JSON.stringify(p.name)}];out tags 1;`;
+    const r = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body:new URLSearchParams({data:q})});
+    const info = (await r.json()).elements[0]?.tags;
+    if (!info || no !== nomorKartu) return;
+    const jalan = [info['addr:street'], info['addr:housenumber']].filter(Boolean).join(' ');
+    $('alamat').textContent = [t(kat), jalan, info.opening_hours, info.phone || info['contact:phone'], info.website].filter(Boolean).join(' · ');
+  } catch {} // detail tambahan bersifat opsional
+});
+map.on('mouseenter','poi', () => map.getCanvas().style.cursor = 'pointer');
+map.on('mouseleave','poi', () => map.getCanvas().style.cursor = '');
+
+// Chip kategori: saring tempat, ketuk lagi untuk menampilkan semuanya
+document.querySelectorAll('#chips button').forEach(btn => {
+  btn.setAttribute('aria-pressed', false);
+  btn.onclick = () => {
+    if (!map.getLayer('poi')) return;
+    filterKat = filterKat === btn.dataset.k ? null : btn.dataset.k;
+    document.querySelectorAll('#chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filterKat));
+    map.setFilter('poi', filterKat ? ['all', ['has','name'], ['match', ekspresiKat, filterKat === 'public' ? ['public','health','school','worship','transport','fuel','atm'] : [filterKat], true, false]] : ['has','name']);
+    if (map.getZoom() < 14) map.easeTo({zoom:15});
+    fotoSekitar();
+  };
+});
+
+// Peniti berfoto untuk tempat terkenal di sekitar (sumber: Wikipedia)
+let penitiFoto = [], nomorFoto = 0, tundaFoto;
+async function fotoSekitar(){
+  const no = ++nomorFoto;
+  const bersihkan = () => { penitiFoto.forEach(m => m.remove()); penitiFoto = []; };
+  if (map.getZoom() < 13 || filterKat) return bersihkan();
+  const {lat,lng} = map.getCenter();
+  const radius = Math.round(Math.min(10000, Math.max(500, map.getCenter().distanceTo(map.getBounds().getNorthEast()))));
+  try {
+    const r = await fetch(`https://${bhs}.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lng}&ggsradius=${radius}&ggslimit=50&prop=coordinates%7Cpageimages&colimit=50&pilimit=50&pithumbsize=96&format=json&origin=*`);
+    const halaman = Object.values((await r.json()).query?.pages || {});
+    if (no !== nomorFoto) return;
+    bersihkan();
+    const terpakai = [];
+    for (const h of halaman) {
+      const k = h.coordinates?.[0];
+      if (!k || !h.thumbnail) continue;
+      const titik = [k.lon, k.lat], layar = map.project(titik);
+      if (terpakai.some(q => Math.hypot(q.x-layar.x, q.y-layar.y) < 90)) continue; // jangan bertumpuk
+      terpakai.push(layar);
+      const el = document.createElement('button'); el.className = 'pin-foto';
+      el.append(Object.assign(document.createElement('img'), {src:h.thumbnail.source, alt:''}), Object.assign(document.createElement('span'), {textContent:h.title}));
+      el.onclick = ev => { ev.stopPropagation(); buka(h.title, 'Wikipedia', titik); };
+      penitiFoto.push(new maplibregl.Marker({element:el, anchor:'top', offset:[0,-23]}).setLngLat(titik).addTo(map));
+      if (penitiFoto.length === 8) break;
+    }
+  } catch {} // peta tetap berjalan tanpa foto
+}
+map.on('moveend', () => { clearTimeout(tundaFoto); tundaFoto = setTimeout(fotoSekitar, 700); });
 
 const langit = document.createElement('canvas');
 langit.width = langit.height = 600;
