@@ -81,6 +81,10 @@ input:disabled{opacity:.4;cursor:default}
 .pin-gambar i,.pin-foto img{position:absolute;top:0;left:0;width:48px;height:48px;box-sizing:border-box;border-radius:50%;border:3px solid #fff;background:#fff center/cover no-repeat;object-fit:cover}
 .row[hidden]{display:none}
 #chips button{-webkit-tap-highlight-color:transparent}
+#galeri{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:visible}
+#galeri figure{width:auto;min-width:0}
+#galeri img{width:100%;height:140px}
+#koordinat{display:block;padding:0;margin:0 0 8px;color:var(--aksen)}
 </style>
 </head>
 <body>
@@ -90,7 +94,6 @@ input:disabled{opacity:.4;cursor:default}
 <button id="menu" aria-label="Menu" aria-expanded="false">☰</button>
 <form id="cari"><input type="search" id="q" autocomplete="off" placeholder="Cari tempat apa saja" aria-label="Cari tempat"><button data-t="go"></button></form>
 </div>
-<div id="chips"><button data-k="public" data-t="public"></button><button data-k="transport" data-t="transport"></button><button data-k="food" data-t="food"></button><button data-k="hotel" data-t="hotel"></button><button data-k="fuel" data-t="fuel"></button><button data-k="health" data-t="health"></button><button data-k="worship" data-t="worship"></button><button data-k="atm" data-t="atm"></button><button data-k="school" data-t="school"></button><button data-k="shop" data-t="shop"></button><button data-k="park" data-t="park"></button><button data-k="sights" data-t="sights"></button></div>
 <button id="lokasi" aria-label="GPS"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></button>
 <button id="lapis" aria-expanded="false"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
 <div id="jenis" hidden role="dialog" aria-labelledby="judul-jenis"><h2 id="judul-jenis" data-t="mapType"></h2><button id="tutup-jenis">✕</button>
@@ -248,10 +251,17 @@ $('cari').onsubmit = async e => {
   const q = $('q').value.trim().replace(/^((tolong|cari|carikan|tampilkan|tunjukkan|lihat|buka|lokasi|peta|dimana|di mana|letak)\s+)+/i,'');
   if (!q) return;
   clearTimeout(tunda); urutan++; lapor(t('wait')); $('q').blur();
+  const angka = q.match(/^(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)$/);
+  if (angka && Math.abs(+angka[1]) <= 90 && Math.abs(+angka[2]) <= 180) {
+    const titik = [+angka[2], +angka[1]];
+    selesai(); buka(q, '', titik); return terbang(titik, 17);
+  }
   try {
     const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&polygon_geojson=1&polygon_threshold=0.0005&accept-language=' + bhs + '&q=' + encodeURIComponent(q));
     const data = await r.json();
-    if (!data.length) return lapor(t('none'));
+    const lokal = cariLokal(q);
+    if (!data.length && !lokal.length) return lapor(t('none'));
+    if (lokal.length) { lapor(''); tampil([...lokal, ...data.map(d => [d.name || d.display_name.split(',')[0], d.display_name, () => pilih(d)])]); $('panel').hidden = true; return; }
     lapor('');
     if (data.length === 1) return pilih(data[0]);
     tampil(data.map(d => [d.name || d.display_name.split(',')[0], d.display_name, () => pilih(d)]));
@@ -618,12 +628,17 @@ async function buka(judul, ket, titik){
   pin = new maplibregl.Marker({color:'#ea4335'}).setLngLat(titik).addTo(map);
   $('nama').textContent = judul; $('alamat').textContent = ket; $('kartu').hidden = false;
   $('tutup').setAttribute('aria-label', t('close'));
+  let k = $('koordinat');
+  if (!k) { k = Object.assign(document.createElement('button'), {id:'koordinat'}); $('alamat').after(k); }
+  const teks = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
+  k.textContent = '📋 ' + teks;
+  k.onclick = () => navigator.clipboard?.writeText(teks).then(() => { k.textContent = '✓ ' + teks; }).catch(() => {});
   $('ulas').href = `https://www.google.com/maps/search/${encodeURIComponent(judul)}/@${lat},${lon},18z`;
   $('foto-web').replaceChildren();
   $('lama').href = `https://livingatlas.arcgis.com/wayback/#mapCenter=${lon}%2C${lat}%2C17`;
   $('galeri').textContent = t('wait');
   try {
-    const r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lon}&ggsradius=300&ggslimit=20&ggsnamespace=6&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&format=json&origin=*`);
+    const r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lon}&ggsradius=300&ggslimit=50&ggsnamespace=6&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&format=json&origin=*`);
     const bersih = x => new DOMParser().parseFromString(x?.value || '', 'text/html').body.textContent.trim();
     const foto = Object.values((await r.json()).query?.pages || {}).map(f => f.imageinfo?.[0]).filter(f => f?.thumburl)
       .map(f => ({f, tahun:(bersih(f.extmetadata?.DateTimeOriginal).match(/(19|20)\d\d/) || [''])[0]}))
@@ -784,6 +799,33 @@ function ikonUntuk(kat){
   if (!map.hasImage(id)) map.addImage(id, ikonPeniti(KAT[kat]?.[0] || '#1967d2', 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z'), {pixelRatio:2});
   return id;
 }
+
+// Cari juga di antara tempat yang sudah dimuat peta (Overture dan OpenStreetMap)
+function cariLokal(q){
+  const kata = q.toLowerCase(), hasil = new Map();
+  for (const [sumber, lapisan] of [['overture','place'], ['adm','poi']]) {
+    if (!map.getSource(sumber)) continue;
+    for (const f of map.querySourceFeatures(sumber, {sourceLayer:lapisan})) {
+      const nama = sumber === 'overture' ? namaOv(f.properties) : f.properties.name;
+      if (!nama || !nama.toLowerCase().includes(kata) || hasil.size >= 20) continue;
+      const titik = f.geometry.coordinates.slice(0,2);
+      hasil.set(nama + titik[0].toFixed(4) + titik[1].toFixed(4), [nama, `${titik[1].toFixed(5)}, ${titik[0].toFixed(5)}`, () => {
+        selesai(); simpan(nama, '', titik); terbang(titik, 17);
+      }]);
+    }
+  }
+  return [...hasil.values()];
+}
+map.on('load', async () => {
+  try {
+    await pasangOverture();
+    map.setLayoutProperty('ov-titik', 'icon-image', ikonUntuk('public'));
+    for (const id of ['ov-titik','ov-nama']) {
+      map.setLayerZoomRange(id, id === 'ov-nama' ? 16 : 14, 24);
+      map.setFilter(id, ['!=', ['get','operating_status'], 'permanently_closed']);
+    }
+  } catch { overtureSiap = null; }
+});
 </script>
 </body>
 </html>
