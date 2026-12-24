@@ -851,16 +851,27 @@ function ikonPerJenis(){
 }
 
 async function tampilkanBatas(id){
-  const nama = $('q').value;
+  const nama = $('q').value, no = nomorBatas;
   try {
     const r = await fetch(`https://nominatim.openstreetmap.org/lookup?format=jsonv2&polygon_geojson=1&polygon_threshold=0.0005&osm_ids=R${id}`);
     const d = (await r.json())[0];
-    if (!d || $('q').value !== nama || !/Polygon/.test(d.geojson.type)) return;
+    if (!d || no !== nomorBatas || $('q').value !== nama || !/Polygon/.test(d.geojson.type)) return;
     map.getSource('pilih')?.setData(d.geojson);
     const [s,n,w,t] = d.boundingbox.map(Number);
     map.fitBounds([[w,s],[t,n]], {padding:40, maxZoom:17, duration:2000});
   } catch {}
 }
+
+// Hapus garis batas, peniti, kartu, dan rute
+let nomorBatas = 0;
+function hapusPilihan(){
+  nomorBatas++; nomorKartu++;
+  map.getSource('pilih')?.setData({type:'FeatureCollection', features:[]});
+  $('kartu').hidden = true; pin?.remove(); hapusRute();
+}
+$('q').addEventListener('input', () => { if (!$('q').value.trim()) hapusPilihan(); });
+for (const id of ['tutup','bumi']) $(id).addEventListener('click', () => { hapusPilihan(); if (id === 'bumi') $('q').value = ''; });
+$('cari').addEventListener('submit', hapusPilihan);
 </script>
 </body>
 </html>
