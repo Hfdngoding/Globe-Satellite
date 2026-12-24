@@ -158,7 +158,7 @@ const map = new maplibregl.Map({
       dem:{type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:14, attribution:'Elevasi: Mapzen, AWS Terrain Tiles'}},
     layers:[{id:'foto',type:'raster',source:'foto'},
       {id:'bayang',type:'hillshade',source:'dem',layout:{visibility:'none'},paint:{'hillshade-exaggeration':0.35}},
-      {id:'nama',type:'raster',source:'nama',maxzoom:15}]}
+      {id:'nama',type:'raster',source:'nama',minzoom:4,maxzoom:15}]}
 });
 map.on('error', e => e.sourceId?.startsWith('ls') || e.sourceId === 'dem' || lapor('Error peta: ' + (e.error?.message || 'tidak diketahui')));
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
@@ -182,7 +182,7 @@ map.on('moveend', tautan); tautan();
 const garis = ['batas-negara','batas-provinsi','batas-kab','batas-kec','batas-desa'];
 map.on('load', () => {
   map.addSource('adm', {type:'vector', url:'https://tiles.openfreemap.org/planet'});
-  [[[2],0,'#fff',2], [[3,4],3,'#ffd166',1.4], [[5],7,'#ff8fab',1.2], [[6],9,'#7ee787',1], [[7,8],11,'#8fd3ff',0.8]].forEach(([lv,min,warna,lebar],i) =>
+  [[[2],4,'#fff',2], [[3,4],3,'#ffd166',1.4], [[5],7,'#ff8fab',1.2], [[6],9,'#7ee787',1], [[7,8],11,'#8fd3ff',0.8]].forEach(([lv,min,warna,lebar],i) =>
     map.addLayer({id:garis[i], type:'line', source:'adm', 'source-layer':'boundary', minzoom:min,
       filter:['all', ['match',['get','admin_level'],lv,true,false], ['!=',['get','maritime'],1]],
       paint:{'line-color':'#fff','line-width':lebar,'line-dasharray':[3,2]}}, 'nama'));
@@ -292,9 +292,37 @@ function gibs(id, path, sumberMax, layerMax){
   map.addLayer({id, type:'raster', source:id, maxzoom:layerMax, paint:{'raster-opacity':['interpolate',['linear'],['zoom'],layerMax-2,1,layerMax,0]}}, map.getLayer('batas-negara') ? 'batas-negara' : 'nama');
 }
 map.on('load', () => {
-  gibs('bm', 'BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg', 8, 7);
-  map.setSky({'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,0.8,7,0]});
+  // Citra NASA warna asli (laut gelap polos seperti foto dari orbit)
+  gibs('bm', 'BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg', 8, 7);
+  map.setPaintProperty('bm', 'raster-saturation', -0.2);
+  map.setPaintProperty('bm', 'raster-contrast', 0.08);
+  map.setPaintProperty('bm', 'raster-brightness-max', 0.93);
+  // Matahari dari arah kamera: seluruh sisi yang terlihat siang, hanya ada tepi atmosfer biru
+  map.setLight({anchor:'viewport', position:[1.5, 0, 0]});
+  map.setSky({'atmosphere-blend':['interpolate',['linear'],['zoom'],0,0.85,5,0.6,7,0]});
+  pasangAwan();
 });
+
+// Awan asli dari satelit (diperbarui tiap 3 jam), peta datar diubah ke proyeksi Mercator
+function pasangAwan(){
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    const c = document.createElement('canvas'), n = 2048;
+    c.width = c.height = n;
+    const x = c.getContext('2d');
+    const baris = y => (0.5 - Math.atan(Math.sinh(Math.PI * (1 - 2*y/n))) / Math.PI) * img.height;
+    for (let y = 0; y < n; y++) x.drawImage(img, 0, baris(y), img.width, baris(y+1) - baris(y), 0, y, n, 1);
+    map.addSource('awan-nyata', {type:'canvas', canvas:c, animate:false, attribution:'Awan: Matteason Live Cloud Maps (data EUMETSAT)',
+      coordinates:[[-180,85.051129],[180,85.051129],[180,-85.051129],[-180,-85.051129]]});
+    map.addLayer({id:'awan-nyata', type:'raster', source:'awan-nyata', maxzoom:7,
+      layout:{visibility: jenis === 'satelit' ? 'visible' : 'none'},
+      paint:{'raster-opacity':['interpolate',['linear'],['zoom'],3,0.92,5,0.6,7,0], 'raster-fade-duration':0}},
+      map.getLayer('batas-negara') ? 'batas-negara' : 'nama');
+  };
+  img.onerror = () => lapor(t('fail'));
+  img.src = 'https://clouds.matteason.co.uk/images/4096x2048/clouds-alpha.png';
+}
 
 let siap = false;
 const warnaGaris = {
@@ -312,7 +340,7 @@ function pakaiJenis(x){
   if (!siap) return;
   if (!satelit && $('landsat').checked) { $('landsat').checked = false; $('landsat').onchange({target:$('landsat')}); }
   const atur = (id, tampak) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', tampak ? 'visible' : 'none');
-  atur('foto', satelit); atur('bm', satelit); atur('nama', satelit && $('label').checked);
+  atur('foto', satelit); atur('bm', satelit); atur('awan-nyata', satelit); atur('nama', satelit && $('label').checked);
   atur('bayang', x === 'medan');
   dasarPolos(x, $('label').checked);
   garis.forEach((id,i) => map.getLayer(id) && map.setPaintProperty(id, 'line-color', palet[i]));
@@ -593,15 +621,7 @@ function perbaruiPeniti(){
 map.on('idle', perbaruiPeniti);
 map.on('zoom', () => { if (map.getZoom() < 15) perbaruiPeniti(); });
 
-const langit = document.createElement('canvas');
-langit.width = langit.height = 600;
-const kuas = langit.getContext('2d');
-kuas.fillStyle = '#02040a'; kuas.fillRect(0,0,600,600);
-for (let i = 0; i < 500; i++) {
-  kuas.fillStyle = `rgba(255,255,255,${0.2 + Math.random()*0.8})`;
-  kuas.beginPath(); kuas.arc(Math.random()*600, Math.random()*600, Math.random() < 0.03 ? 1.4 : 0.6, 0, 7); kuas.fill();
-}
-$('map').style.background = `url(${langit.toDataURL()})`;
+$('map').style.background = '#000';
 
 let daftarRiwayat = [];
 try { daftarRiwayat = JSON.parse(localStorage.getItem('riwayat-globe')) || []; } catch {}
