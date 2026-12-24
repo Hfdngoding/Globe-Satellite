@@ -75,16 +75,9 @@ a{color:var(--aksen)}
 input:disabled{opacity:.4;cursor:default}
 @media (max-width:600px){#jenis{left:0;right:0;bottom:0;width:auto;border-radius:20px 20px 0 0}}
 #chips button[aria-pressed=true]{background:var(--aksen);color:var(--kartu)}
-.pin-foto{display:flex;flex-direction:column;align-items:center;cursor:pointer;padding:0;width:110px}
-.pin-foto img{width:46px;height:46px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 2px 6px #0008;background:#fff}
-.pin-foto span{font-size:11px;font-weight:700;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;max-height:2.8em;overflow:hidden;text-align:center}
-.pin-gambar{width:46px;height:46px;padding:0;cursor:pointer}
-.pin-gambar i{display:block;width:100%;height:100%;box-sizing:border-box;border-radius:50%;border:3px solid #fff;background-color:#ddd;background-repeat:no-repeat;box-shadow:0 2px 6px #0008}
-.pin-gambar b{position:absolute;right:-5px;bottom:-3px;width:20px;height:20px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font-size:10px;font-style:normal;color:#fff}
-#foto-web{display:flex;gap:8px;overflow-x:auto}
-#foto-web:not(:empty){margin-top:10px}
-#foto-web figure{margin:0;flex:none;width:220px;font-size:11px;color:var(--redup)}
-#foto-web img{width:220px;height:130px;object-fit:cover;border-radius:12px}
+.pin-gambar,.pin-foto{width:48px;height:57px;padding:0;cursor:pointer;filter:drop-shadow(0 2px 3px #0009)}
+.pin-gambar::before,.pin-foto::before{content:"";position:absolute;left:14px;bottom:0;border:10px solid transparent;border-top:13px solid #fff;border-bottom:0}
+.pin-gambar i,.pin-foto img{position:absolute;top:0;left:0;width:48px;height:48px;box-sizing:border-box;border-radius:50%;border:3px solid #fff;background:#fff center/cover no-repeat;object-fit:cover}
 </style>
 </head>
 <body>
@@ -161,7 +154,7 @@ const map = new maplibregl.Map({
       {id:'jalan',type:'raster',source:'jalan',layout:{visibility:'none'}},
       {id:'topo',type:'raster',source:'topo',layout:{visibility:'none'}},
       {id:'bayang',type:'hillshade',source:'dem',layout:{visibility:'none'},paint:{'hillshade-exaggeration':0.35}},
-      {id:'nama',type:'raster',source:'nama'}]}
+      {id:'nama',type:'raster',source:'nama',maxzoom:15}]}
 });
 map.on('error', e => e.sourceId?.startsWith('ls') || e.sourceId === 'dem' || lapor('Error peta: ' + (e.error?.message || 'tidak diketahui')));
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
@@ -379,7 +372,11 @@ function ikonPeniti(warnaIsi, simbol){
 function warnaiPeta(){
   if (!map.getLayer('poi')) return;
   const satelit = jenis === 'satelit';
-  map.setPaintProperty('poi','text-color', satelit ? '#fff' : ['match', ekspresiKat, ...Object.entries(KAT).filter(([k]) => k !== 'other').flatMap(([k,v]) => [k,v[0]]), '#3c4043']);
+  const gelap = {food:'#fcad70', hotel:'#ff8bcb', fuel:'#e8eaed', health:'#f6aea9', worship:'#e8eaed', atm:'#c5cae9', school:'#e8eaed',
+    public:'#aecbfa', transport:'#aecbfa', shop:'#8ab4f8', park:'#81c995', sights:'#78d9ec'};
+  const terang = Object.fromEntries(Object.entries(KAT).map(([k,v]) => [k,v[0]]));
+  delete terang.other;
+  map.setPaintProperty('poi','text-color', ['match', ekspresiKat, ...Object.entries(satelit ? gelap : terang).flat(), satelit ? '#fff' : '#3c4043']);
   map.setPaintProperty('poi','text-halo-color', satelit ? '#000' : '#fff');
   map.setLayoutProperty('nama-jalan','visibility', satelit && $('label').checked ? 'visible' : 'none');
   map.setLayoutProperty('poi','visibility','visible');
@@ -396,9 +393,9 @@ map.on('load', () => {
   map.addLayer({id:'poi', type:'symbol', source:'adm', 'source-layer':'poi', minzoom:13,
     filter:['has','name'],
     layout:{'icon-image':cocokIkon('subclass', cocokIkon('class', ['concat','pin-',ekspresiKat])), 'icon-anchor':'bottom', 'icon-size':['step',['zoom'],0.55,15,['case', ekspresiPenting, 1, 0.65]],
-      'symbol-sort-key':['coalesce',['get','rank'],999],
-      'text-field':namaTempat, 'text-font':['Noto Sans Bold'], 'text-size':12, 'text-anchor':'top', 'text-offset':[0,0.2], 'text-max-width':9, 'text-optional':true},
-    paint:{'text-halo-width':1.5}});
+      'symbol-sort-key':['case', ekspresiPenting, 0, ['coalesce',['get','rank'],999]],
+      'text-field':namaTempat, 'text-font':['Noto Sans Bold'], 'text-size':12, 'text-variable-anchor':['left','right','top'], 'text-radial-offset':['case', ekspresiPenting, 2.3, 1.6], 'text-justify':'auto', 'text-max-width':9, 'text-optional':true},
+    paint:{'text-halo-width':1.6, 'text-translate':[0,-18]}});
   warnaiPeta();
 });
 
@@ -494,68 +491,63 @@ async function fotoSekitar(){
       if (terpakai.some(q => Math.hypot(q.x-layar.x, q.y-layar.y) < 90)) continue; // jangan bertumpuk
       terpakai.push(layar);
       const el = document.createElement('button'); el.className = 'pin-foto';
-      el.append(Object.assign(document.createElement('img'), {src:h.thumbnail.source, alt:''}), Object.assign(document.createElement('span'), {textContent:h.title}));
+      el.append(Object.assign(document.createElement('img'), {src:h.thumbnail.source, alt:h.title})); el.title = h.title;
       el.onclick = ev => { ev.stopPropagation(); buka(h.title, 'Wikipedia', titik); };
-      penitiFoto.push(new maplibregl.Marker({element:el, anchor:'top', offset:[0,-23]}).setLngLat(titik).addTo(map));
+      penitiFoto.push(new maplibregl.Marker({element:el, anchor:'bottom'}).setLngLat(titik).addTo(map));
       if (penitiFoto.length === 8) break;
     }
   } catch {} // peta tetap berjalan tanpa foto
 }
 map.on('moveend', () => { clearTimeout(tundaFoto); tundaFoto = setTimeout(fotoSekitar, 700); });
 
-// Gambar untuk setiap peniti: foto asli dari Wikimedia Commons bila judulnya cocok dengan nama tempat,
-// selain itu cuplikan citra udara di titik tersebut (tersedia di seluruh bumi).
+// Foto peniti hanya dipakai bila ada foto asli yang namanya cocok; selain itu tetap peniti ikon.
 const penitiGambar = new Map(), cacheFoto = new Map();
 const kata = x => x.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').match(/[\p{L}\p{N}]+/gu) || [];
-
-function citraUdara([lon,lat]){
-  const z = 17, n = 2 ** z, rad = lat * Math.PI / 180;
-  const x = (lon + 180) / 360 * n, y = (1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2 * n;
-  const geser = v => 20 - Math.min(236, Math.max(20, (v % 1) * 256)); // titik tempat berada di tengah lingkaran
-  return {url:`${esri}World_Imagery/MapServer/tile/${z}/${Math.floor(y)}/${Math.floor(x)}`, posisi:`${geser(x)}px ${geser(y)}px`};
-}
+const memuat = (nama, teks) => { const k = new Set(kata(teks)), c = kata(nama); return c.length > 0 && c.every(x => k.has(x)); };
+const ambil = async url => Object.values((await (await fetch(url)).json()).query?.pages || {});
 
 function cariFoto(nama, [lon,lat]){
   const kunci = `${nama}|${lon.toFixed(4)}|${lat.toFixed(4)}`;
   if (!cacheFoto.has(kunci)) cacheFoto.set(kunci, (async () => {
-    const r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lon}&ggsradius=200&ggslimit=50&ggsnamespace=6&prop=imageinfo&iiprop=url&iiurlwidth=120&format=json&origin=*`);
-    const cari = kata(nama);
-    const cocok = Object.values((await r.json()).query?.pages || {}).find(h => {
-      const judul = new Set(kata(h.title));
-      return /\.(jpe?g|png|webp)$/i.test(h.title) && cari.length && cari.every(k => judul.has(k));
-    });
-    return cocok?.imageinfo?.[0]?.thumburl || null;
+    for (const bahasa of new Set([bhs, 'en', 'id'])) {
+      const h = (await ambil(`https://${bahasa}.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lon}&ggsradius=400&ggslimit=50&prop=pageimages&pilimit=50&pithumbsize=120&format=json&origin=*`))
+        .find(h => h.thumbnail && memuat(nama, h.title));
+      if (h) return h.thumbnail.source;
+    }
+    const f = (await ambil(`https://commons.wikimedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lon}&ggsradius=300&ggslimit=50&ggsnamespace=6&prop=imageinfo&iiprop=url&iiurlwidth=120&format=json&origin=*`))
+      .find(h => /\.(jpe?g|png|webp)$/i.test(h.title) && memuat(nama, h.title));
+    return f?.imageinfo?.[0]?.thumburl || null;
   })().catch(() => { cacheFoto.delete(kunci); return null; }));
   return cacheFoto.get(kunci);
 }
 
+let tampak = new Map();
 function perbaruiPeniti(){
-  const tampak = new Map();
+  tampak = new Map();
   if (map.getLayer('poi') && map.getZoom() >= 15) {
     for (const f of map.queryRenderedFeatures({layers:['poi']})) {
       const p = f.properties, titik = f.geometry.coordinates.slice(0,2);
-      if (!penting(p)) continue; // tempat biasa cukup ikon peniti
+      if (!penting(p)) continue; // tempat biasa cukup peniti ikon
       tampak.set(`${p.name}|${titik[0].toFixed(4)}|${titik[1].toFixed(4)}`, {p, titik});
-      if (tampak.size === 40) break; // batasi agar ponsel tetap lancar
+      if (tampak.size === 25) break;
     }
   }
   for (const [kunci, m] of penitiGambar) if (!tampak.has(kunci)) { m.remove(); penitiGambar.delete(kunci); }
   for (const [kunci, {p, titik}] of tampak) {
     if (penitiGambar.has(kunci)) continue;
-    const warnaKat = KAT[katDari(p)][0], udara = citraUdara(titik);
-    const el = document.createElement('button'), gambar = document.createElement('i'), tanda = document.createElement('b');
-    el.className = 'pin-gambar'; el.setAttribute('aria-label', p.name);
-    gambar.style.backgroundImage = `url("${udara.url}")`; gambar.style.backgroundPosition = udara.posisi;
-    tanda.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="${IKON[ikonDari(p)]}"/></svg>`; tanda.style.background = warnaKat;
-    el.append(gambar, tanda);
-    el.onclick = e => { e.stopPropagation(); $('hasil').replaceChildren(); bukaTempat(p, titik); };
-    penitiGambar.set(kunci, new maplibregl.Marker({element:el, anchor:'bottom', offset:[0,-5]}).setLngLat(titik).addTo(map));
     const nama = p['name:latin'] || p.name;
     const milik = fotoKhusus.find(x => x.nama === nama && new maplibregl.LngLat(...x.titik).distanceTo(new maplibregl.LngLat(...titik)) < 100);
     (milik ? Promise.resolve(milik.url) : cariFoto(nama, titik)).then(url => {
       if (!url) return;
       const uji = new Image();
-      uji.onload = () => Object.assign(gambar.style, {backgroundImage:`url("${url}")`, backgroundSize:'cover', backgroundPosition:'center'});
+      uji.onload = () => {
+        if (!tampak.has(kunci) || penitiGambar.has(kunci)) return;
+        const el = document.createElement('button'), gambar = document.createElement('i');
+        el.className = 'pin-gambar'; el.setAttribute('aria-label', nama);
+        gambar.style.backgroundImage = `url("${url}")`; el.append(gambar);
+        el.onclick = e => { e.stopPropagation(); $('hasil').replaceChildren(); bukaTempat(p, titik); };
+        penitiGambar.set(kunci, new maplibregl.Marker({element:el, anchor:'bottom'}).setLngLat(titik).addTo(map));
+      };
       uji.src = url;
     });
   }
