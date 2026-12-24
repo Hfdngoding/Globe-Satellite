@@ -78,19 +78,7 @@ input:disabled{opacity:.4;cursor:default}
 .pin-gambar,.pin-foto{width:48px;height:57px;padding:0;cursor:pointer;filter:drop-shadow(0 2px 3px #0009)}
 .pin-gambar::before,.pin-foto::before{content:"";position:absolute;left:14px;bottom:0;border:10px solid transparent;border-top:13px solid #fff;border-bottom:0}
 .pin-gambar i,.pin-foto img{position:absolute;top:0;left:0;width:48px;height:48px;box-sizing:border-box;border-radius:50%;border:3px solid #fff;background:#fff center/cover no-repeat;object-fit:cover}
-#jenis{max-height:calc(100% - 90px);overflow:auto}
-#jenis hr{border:0;border-top:1px solid var(--garis);margin:16px -16px 12px}
-.detail{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 6px}
-.detail button{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:600;font-size:12px;line-height:1.25;text-align:center;padding:0}
-.detail svg{width:56px;height:56px;padding:2px;border:3px solid transparent;border-radius:16px}
-.detail button[aria-pressed=true]{color:var(--aksen)}
-.detail button[aria-pressed=true] svg{border-color:var(--aksen)}
-#form-kunci{font-size:12px;margin-top:12px;color:var(--redup)}
-#form-kunci p{margin:0 0 4px}
-#form-kunci div{display:flex;gap:8px;margin-top:8px}
-#kunci{flex:1;min-width:0;border:1px solid var(--garis);border-radius:10px;padding:8px;background:var(--kartu)}
-#form-kunci button{border:1px solid var(--garis);border-radius:18px;padding:7px 14px}
-.aqi{min-width:34px;height:24px;padding:0 4px;border-radius:12px;border:2px solid #fff;color:#111;font-weight:700;font-size:12px;box-shadow:0 1px 4px #0008}
+.row[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -109,17 +97,7 @@ input:disabled{opacity:.4;cursor:default}
 <button data-j="satelit"><svg viewBox="0 0 60 60" aria-hidden="true"><clipPath id="k2"><rect width="60" height="60" rx="11"/></clipPath><g clip-path="url(#k2)"><rect width="60" height="60" fill="#4f6b48"/><path d="M0 0h24L60 30v14z" fill="#8a7a63"/><path d="M-4 14l68 40" stroke="#77777d" stroke-width="16"/><path d="M-4 14l68 40" stroke="#fff" stroke-width="1.5" stroke-dasharray="5 4"/><circle cx="46" cy="11" r="7" fill="#35523a"/><circle cx="12" cy="49" r="9" fill="#35523a"/></g></svg><span data-t="mSat"></span></button>
 <button data-j="medan"><svg viewBox="0 0 60 60" aria-hidden="true"><clipPath id="k3"><rect width="60" height="60" rx="11"/></clipPath><g clip-path="url(#k3)"><rect width="60" height="60" fill="#cdd9bd"/><path d="M0 40L20 12l14 20 10-12 16 22v18H0z" fill="#9aab8a"/><path d="M20 12l14 20-10 6z" fill="#6f8065"/><path d="M44 20l16 22-14 2z" fill="#6f8065"/><path d="M4 62C10 44 34 54 34 36S52 22 56-2" fill="none" stroke="#fff" stroke-width="5"/></g></svg><span data-t="mTerrain"></span></button>
 </div>
-<hr><h2 data-t="detail"></h2>
-<div class="detail">
-<button data-d="umum" aria-pressed="false"><svg viewBox="0 0 60 60" aria-hidden="true"><clipPath id="d1"><rect width="60" height="60" rx="11"/></clipPath><g clip-path="url(#d1)"><rect width="60" height="60" fill="#eef1f2"/><path d="M0 30l60 6" stroke="#3b3bf0" stroke-width="4"/><path d="M0 40l60 6" stroke="#a52ab0" stroke-width="3"/><rect x="34" y="6" width="17" height="17" rx="3" fill="#14a9f0"/><text x="42.5" y="19" font-size="13" font-weight="700" text-anchor="middle" fill="#fff">M</text><rect x="17" y="44" width="15" height="13" rx="3" fill="#14a9f0"/><circle cx="21" cy="54" r="1.5" fill="#fff"/><circle cx="28" cy="54" r="1.5" fill="#fff"/><path d="M20 47h9v4h-9z" fill="#fff"/></g></svg><span data-t="dUmum"></span></button>
-<button data-d="lalin" aria-pressed="false"><svg viewBox="0 0 60 60" aria-hidden="true"><clipPath id="d2"><rect width="60" height="60" rx="11"/></clipPath><g clip-path="url(#d2)"><rect width="60" height="60" fill="#eef1f2"/><path d="M24 0v60M0 28h60" stroke="#a9b7c6" stroke-width="14"/><path d="M24 0v28H0" fill="none" stroke="#1fd18a" stroke-width="4"/><path d="M24 60V44q2-16 18-18" fill="none" stroke="#e53935" stroke-width="4"/><path d="M40 26h20" stroke="#fbbc04" stroke-width="4"/></g></svg><span data-t="dLalin"></span></button>
-<button data-d="sepeda" aria-pressed="false"><svg viewBox="0 0 60 60" aria-hidden="true"><clipPath id="d3"><rect width="60" height="60" rx="11"/></clipPath><g clip-path="url(#d3)"><rect width="60" height="60" fill="#eef1f2"/><rect width="60" height="60" fill="#c9ead9"/><circle cx="30" cy="30" r="14" fill="none" stroke="#1e7a34" stroke-width="5"/><path d="M0 14l18 9M42 34l18 8M22 42L10 60" stroke="#1e7a34" stroke-width="5"/></g></svg><span data-t="dSepeda"></span></button>
-<button data-d="gedung" aria-pressed="false"><svg viewBox="0 0 60 60" aria-hidden="true"><clipPath id="d4"><rect width="60" height="60" rx="11"/></clipPath><g clip-path="url(#d4)"><rect width="60" height="60" fill="#eef1f2"/><path d="M0 46l60 14V42L0 30z" fill="#a9d8c4"/><path d="M10 18l12-6 14 5v18l-12 6-14-5z" fill="#b9b9c6"/><path d="M24 22l12-5v18l-12 6z" fill="#9797a8"/><path d="M28 32l10-4 14 4v12l-10 4-14-4z" fill="#c9c9d4"/></g></svg><span data-t="dGedung"></span></button>
-<button data-d="api" aria-pressed="false"><svg viewBox="0 0 60 60" aria-hidden="true"><clipPath id="d5"><rect width="60" height="60" rx="11"/></clipPath><g clip-path="url(#d5)"><rect width="60" height="60" fill="#eef1f2"/><circle cx="30" cy="30" r="19" fill="#d93025"/><path d="M31 17c8 9 11 14 8 20-3 7-15 7-18 0-2-6 2-9 5-13 1 4 3 5 4 5 2-4 2-8 1-12z" fill="#fff"/></g></svg><span data-t="dApi"></span></button>
-<button data-d="udara" aria-pressed="false"><svg viewBox="0 0 60 60" aria-hidden="true"><clipPath id="d6"><rect width="60" height="60" rx="11"/></clipPath><g clip-path="url(#d6)"><rect width="60" height="60" fill="#eef1f2"/><circle cx="30" cy="30" r="19" fill="#689f38"/><path d="M19 23q5-5 11 0t11 0M19 31q5-5 11 0t11 0M19 39q5-5 11 0t11 0" fill="none" stroke="#fff" stroke-width="3"/></g></svg><span data-t="dUdara"></span></button>
 </div>
-<form id="form-kunci" hidden><p data-t="kunciInfo"></p><a href="https://developer.tomtom.com" target="_blank" rel="noopener">developer.tomtom.com</a>
-<div><input id="kunci" autocomplete="off" aria-label="TomTom API key" placeholder="API key"><button data-t="simpanKunci"></button></div></form></div>
 <div id="kartu" hidden><button id="tutup">✕</button><h2 id="nama"></h2><p id="alamat"></p>
 <div class="aksi"><button id="rute" data-t="route"></button><button id="bagi" data-t="share"></button><a id="ulas" target="_blank" data-t="reviews"></a><a id="lama" target="_blank" data-t="old"></a></div>
 <div id="foto-web"></div>
@@ -139,7 +117,7 @@ input:disabled{opacity:.4;cursor:default}
 <div class="row"><label><span data-t="brightness"></span><input type="range" id="ter" min="0.6" max="1" step="0.05" value="1"></label></div>
 <div class="row"><button id="reset" data-t="reset"></button></div>
 <div class="row"><span data-t="compare"></span> <a id="g" target="_blank">Google</a> <a id="b" target="_blank">Bing</a> <a id="c" target="_blank">Copernicus</a></div>
-  <div class="row"><span style="color:#fff">■ <span data-t="l1"></span></span><span style="color:#ffd166">■ <span data-t="l2"></span></span><span style="color:#ff8fab">■ <span data-t="l3"></span></span><span style="color:#7ee787">■ <span data-t="l4"></span></span><span style="color:#8fd3ff">■ <span data-t="l5"></span></span></div>
+  <div class="row" hidden><span style="color:#fff">■ <span data-t="l1"></span></span><span style="color:#ffd166">■ <span data-t="l2"></span></span><span style="color:#ff8fab">■ <span data-t="l3"></span></span><span style="color:#7ee787">■ <span data-t="l4"></span></span><span style="color:#8fd3ff">■ <span data-t="l5"></span></span></div>
   
 </div>
 <script>
@@ -172,22 +150,19 @@ const map = new maplibregl.Map({
   container:'map', center:[110,-3], zoom:2, maxZoom:20,
   style:{version:8, projection:{type:'globe'}, glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources:{foto:raster('World_Imagery','Citra: Esri, Maxar, Earthstar Geographics'), nama:raster('Reference/World_Boundaries_and_Places','Esri'),
-      jalan:raster('World_Street_Map','Peta: Esri, HERE, Garmin, OpenStreetMap'), topo:raster('World_Topo_Map','Peta: Esri, HERE, Garmin, FAO, USGS'),
       dem:{type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:14, attribution:'Elevasi: Mapzen, AWS Terrain Tiles'}},
     layers:[{id:'foto',type:'raster',source:'foto'},
-      {id:'jalan',type:'raster',source:'jalan',layout:{visibility:'none'}},
-      {id:'topo',type:'raster',source:'topo',layout:{visibility:'none'}},
       {id:'bayang',type:'hillshade',source:'dem',layout:{visibility:'none'},paint:{'hillshade-exaggeration':0.35}},
       {id:'nama',type:'raster',source:'nama',maxzoom:15}]}
 });
-map.on('error', e => e.sourceId?.startsWith('ls') || ['dem','sepeda','api'].includes(e.sourceId) || (e.sourceId === 'lalin' ? lapor(t('kunciSalah')) : false) || e.sourceId === 'lalin' || lapor('Error peta: ' + (e.error?.message || 'tidak diketahui')));
+map.on('error', e => e.sourceId?.startsWith('ls') || e.sourceId === 'dem' || lapor('Error peta: ' + (e.error?.message || 'tidak diketahui')));
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
 
 const $ = id => document.getElementById(id);
 const terbang = (center, zoom) => map.flyTo({center, zoom, duration:3500});
 $('bumi').onclick = () => map.flyTo({zoom:2});
-$('label').onchange = e => map.setLayoutProperty('nama','visibility', e.target.checked && jenis === 'satelit' ? 'visible' : 'none');
+$('label').onchange = e => { map.setLayoutProperty('nama','visibility', e.target.checked && jenis === 'satelit' ? 'visible' : 'none'); dasarPolos(jenis, e.target.checked); };
 
 let jenis = 'satelit';
 try { const x = localStorage.getItem('jenis-globe'); if (['default','satelit','medan'].includes(x)) jenis = x; } catch {}
@@ -205,7 +180,7 @@ map.on('load', () => {
   [[[2],0,'#fff',2], [[3,4],3,'#ffd166',1.4], [[5],7,'#ff8fab',1.2], [[6],9,'#7ee787',1], [[7,8],11,'#8fd3ff',0.8]].forEach(([lv,min,warna,lebar],i) =>
     map.addLayer({id:garis[i], type:'line', source:'adm', 'source-layer':'boundary', minzoom:min,
       filter:['all', ['match',['get','admin_level'],lv,true,false], ['!=',['get','maritime'],1]],
-      paint:{'line-color':warna,'line-width':lebar}}, 'nama'));
+      paint:{'line-color':'#fff','line-width':lebar,'line-dasharray':[3,2]}}, 'nama'));
   map.addSource('pilih', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
   map.addLayer({id:'pilih', type:'line', source:'pilih', paint:{'line-color':'#ff3b30','line-width':3}});
 });
@@ -261,7 +236,7 @@ $('q').oninput = () => {
 function pilih(d){
   simpan(d.name || d.display_name.split(',')[0], d.display_name, [Number(d.lon), Number(d.lat)]);
   const [s,n,w,t] = d.boundingbox.map(Number);
-  map.getSource('pilih')?.setData(/Polygon|Line/.test(d.geojson.type) ? d.geojson : {type:'FeatureCollection', features:[]});
+  map.getSource('pilih')?.setData(/Polygon/.test(d.geojson.type) ? d.geojson : {type:'FeatureCollection', features:[]});
   map.fitBounds([[w,s],[t,n]], {padding:40, maxZoom:17.5, duration:3000});
   selesai();
 }
@@ -283,7 +258,7 @@ $('cari').onsubmit = async e => {
 };
 
 const warna = {sat:'raster-saturation', kon:'raster-contrast', ter:'raster-brightness-max'};
-for (const [id, prop] of Object.entries(warna)) $(id).oninput = e => ['foto','jalan','topo'].forEach(l => map.getLayer(l) && map.setPaintProperty(l, prop, Number(e.target.value)));
+for (const [id, prop] of Object.entries(warna)) $(id).oninput = e => map.getLayer('foto') && map.setPaintProperty('foto', prop, Number(e.target.value));
 $('reset').onclick = () => Object.keys(warna).forEach(id => { $(id).value = $(id).defaultValue; $(id).oninput({target:$(id)}); });
 
 const geo = new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true, timeout:15000}, trackUserLocation:true, showAccuracyCircle:true, fitBoundsOptions:{maxZoom:17}});
@@ -309,25 +284,23 @@ map.on('load', () => {
 
 let siap = false;
 const warnaGaris = {
-  gelap: ['#fff','#ffd166','#ff8fab','#7ee787','#8fd3ff'],   // di atas citra satelit
-  terang: ['#3c4043','#a85d00','#b0225a','#1e7a34','#1565c0'] // di atas peta terang
+  gelap: Array(5).fill('#ffffff'), // netral, agar tidak terlihat seperti jalan berwarna
+  terang: Array(5).fill('#8a8f98')
 };
 function pakaiJenis(x){
   jenis = x;
   const satelit = x === 'satelit';
   document.querySelectorAll('[data-j]').forEach(b => b.setAttribute('aria-pressed', b.dataset.j === x));
-  $('label').disabled = $('landsat').disabled = !satelit; // peta Default dan Medan sudah memuat nama tempat
+  $('landsat').disabled = !satelit;
+  ['sat','kon','ter'].forEach(id => $(id).disabled = !satelit); // pengatur warna hanya untuk citra
   const palet = warnaGaris[satelit ? 'gelap' : 'terang'];
-  ['l1','l2','l3','l4','l5'].forEach((k,i) => {
-    const el = document.querySelector(`[data-t="${k}"]`).parentElement;
-    el.style.color = palet[i]; el.style.background = satelit ? '#1c2024' : '#fff';
-  });
   tautan();
   if (!siap) return;
   if (!satelit && $('landsat').checked) { $('landsat').checked = false; $('landsat').onchange({target:$('landsat')}); }
   const atur = (id, tampak) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', tampak ? 'visible' : 'none');
   atur('foto', satelit); atur('bm', satelit); atur('nama', satelit && $('label').checked);
-  atur('jalan', x === 'default'); atur('topo', x === 'medan'); atur('bayang', x === 'medan');
+  atur('bayang', x === 'medan');
+  dasarPolos(x, $('label').checked);
   garis.forEach((id,i) => map.getLayer(id) && map.setPaintProperty(id, 'line-color', palet[i]));
   warnaiPeta();
 }
@@ -342,6 +315,34 @@ map.on('click', () => bukaJenis(false));
 addEventListener('keydown', e => e.key === 'Escape' && bukaJenis(false));
 bukaJenis(false);
 pakaiJenis(jenis);
+
+// Lapisan dasar Default dan Medan: semua jalan putih tanpa warna kelas
+function dasarPolos(x, pakaiNama){
+  if (!map.getLayer('tanah')) return;
+  const atur = (id, ya) => map.setLayoutProperty(id, 'visibility', ya ? 'visible' : 'none');
+  const polos = x !== 'satelit';
+  ['tanah','taman','air','sungai','tepi-jalan','isi-jalan'].forEach(id => atur(id, polos));
+  atur('hutan', x === 'medan');
+  atur('nama-wilayah', polos && pakaiNama);
+  map.setPaintProperty('tanah', 'background-color', x === 'medan' ? '#e3e6d5' : '#f1f0ec');
+}
+map.on('load', () => {
+  const v = (id, type, lapisan, extra, sebelum) => map.addLayer({id, type, source:'adm', 'source-layer':lapisan, layout:{visibility:'none', ...extra.layout}, ...(extra.filter && {filter:extra.filter}), paint:extra.paint}, sebelum);
+  map.addLayer({id:'tanah', type:'background', layout:{visibility:'none'}, paint:{'background-color':'#f1f0ec'}}, 'bayang');
+  v('hutan', 'fill', 'landcover', {filter:['match',['get','class'],['wood','grass'],true,false], paint:{'fill-color':'#bcd3a8'}}, 'bayang');
+  v('taman', 'fill', 'park', {paint:{'fill-color':'#cfe6c4','fill-opacity':0.7}}, 'bayang');
+  v('air', 'fill', 'water', {paint:{'fill-color':'#a6d5f2'}}, 'bayang');
+  v('sungai', 'line', 'waterway', {paint:{'line-color':'#a6d5f2','line-width':1.5}}, 'bayang');
+  const jalan = ['match',['get','class'],['motorway','trunk','primary','secondary','tertiary','minor','service'],true,false];
+  const lebar = tambah => ['interpolate',['exponential',1.5],['zoom'],
+    6, ['match',['get','class'],['motorway','trunk','primary'],0.6+tambah,0],
+    12, ['match',['get','class'],['motorway','trunk','primary'],3+tambah,['secondary','tertiary'],2+tambah,0.5+tambah],
+    18, ['match',['get','class'],['motorway','trunk','primary'],18+tambah,['secondary','tertiary'],14+tambah,['minor'],10+tambah,4+tambah]];
+  v('tepi-jalan', 'line', 'transportation', {filter:jalan, layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':'#c3c7cd','line-width':lebar(1.6)}}, garis[0]);
+  v('isi-jalan', 'line', 'transportation', {filter:jalan, layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':'#fff','line-width':lebar(0)}}, garis[0]);
+  v('nama-wilayah', 'symbol', 'place', {layout:{'text-field':['coalesce',['get','name:latin'],['get','name']], 'text-font':['Noto Sans Bold'],
+    'text-size':['match',['get','class'],['country','state'],15,['city'],14,12]}, paint:{'text-color':'#3c4043','text-halo-color':'#fff','text-halo-width':1.5}});
+});
 map.on('load', () => { siap = true; pakaiJenis(jenis); });
 
 // ===== Tempat di sekitar: muncul otomatis dari data OpenStreetMap =====
@@ -402,15 +403,14 @@ function warnaiPeta(){
   delete terang.other;
   map.setPaintProperty('poi','text-color', ['match', ekspresiKat, ...Object.entries(satelit ? gelap : terang).flat(), satelit ? '#fff' : '#3c4043']);
   map.setPaintProperty('poi','text-halo-color', satelit ? '#000' : '#fff');
-  map.setLayoutProperty('nama-jalan','visibility', satelit && $('label').checked ? 'visible' : 'none');
+  map.setLayoutProperty('nama-jalan','visibility', $('label').checked ? 'visible' : 'none');
+  map.setPaintProperty('nama-jalan','text-color', satelit ? '#fff' : '#4a4f55');
+  map.setPaintProperty('nama-jalan','text-halo-color', satelit ? '#000' : '#fff');
   map.setLayoutProperty('poi','visibility','visible');
 }
 
 map.on('load', () => {
   for (const [k,d] of Object.entries(IKON)) map.addImage('pin-' + k, ikonPeniti(KAT[KAT_IKON[k] || k][0], d), {pixelRatio:2});
-  map.addLayer({id:'rel', type:'line', source:'adm', 'source-layer':'transportation', minzoom:11,
-    filter:['match',['get','class'],['rail','transit'],true,false],
-    paint:{'line-color':'#e53935','line-width':['interpolate',['linear'],['zoom'],11,1,17,4]}});
   map.addLayer({id:'nama-jalan', type:'symbol', source:'adm', 'source-layer':'transportation_name', minzoom:13,
     layout:{'symbol-placement':'line', 'text-field':namaTempat, 'text-font':['Noto Sans Regular'], 'text-size':12},
     paint:{'text-color':'#fff','text-halo-color':'#000','text-halo-width':1.4}});
@@ -578,122 +578,6 @@ function perbaruiPeniti(){
 }
 map.on('idle', perbaruiPeniti);
 map.on('zoom', () => { if (map.getZoom() < 15) perbaruiPeniti(); });
-
-// ===== Detail peta: lapisan yang dapat dinyalakan bersamaan =====
-const detail = {umum:false, lalin:false, sepeda:false, gedung:false, api:false, udara:false};
-try { Object.assign(detail, JSON.parse(localStorage.getItem('detail-globe')) || {}); } catch {}
-let kunciTomTom = '';
-try { kunciTomTom = localStorage.getItem('kunci-tomtom') || ''; } catch {}
-const kosong = () => ({type:'FeatureCollection', features:[]});
-const tampakkan = (id, ya) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', ya ? 'visible' : 'none');
-
-function pasangDetail(){
-  const hari = new Date(Date.now() - 864e5).toISOString().slice(0,10);
-  // Bersepeda: jalur sepeda dan rute sepeda
-  map.addSource('sepeda', {type:'raster', tileSize:256, maxzoom:18, tiles:['https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png'], attribution:'Waymarked Trails'});
-  map.addLayer({id:'sepeda', type:'raster', source:'sepeda'}, 'rel');
-  map.addLayer({id:'jalur-sepeda', type:'line', source:'adm', 'source-layer':'transportation', minzoom:11,
-    filter:['==',['get','subclass'],'cycleway'], paint:{'line-color':'#14a44d','line-width':['interpolate',['linear'],['zoom'],11,1,17,4]}}, 'rel');
-  // Kebakaran: titik panas satelit VIIRS dari NASA
-  map.addSource('api', {type:'raster', tileSize:256, attribution:'NASA GIBS, VIIRS',
-    tiles:[`https://gibs.earthdata.nasa.gov/wms/epsg3857/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=VIIRS_NOAA20_Thermal_Anomalies_375m_All&SRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=TRUE&TIME=${hari}`]});
-  map.addLayer({id:'api', type:'raster', source:'api'}, 'rel');
-  // Rute bus dan trem
-  map.addSource('rute-umum', {type:'geojson', data:kosong()});
-  map.addLayer({id:'rute-umum', type:'line', source:'rute-umum', paint:{'line-color':['get','warna'],'line-width':3,'line-opacity':0.85}}, 'poi');
-  // Bangunan 3D
-  map.addLayer({id:'gedung', type:'fill-extrusion', source:'adm', 'source-layer':'building', minzoom:14,
-    paint:{'fill-extrusion-color':'#cfd2d9','fill-extrusion-opacity':0.85,
-      'fill-extrusion-height':['coalesce',['get','render_height'],6], 'fill-extrusion-base':['coalesce',['get','render_min_height'],0]}}, 'poi');
-  Object.keys(detail).forEach(terapkan);
-}
-
-function pasangLalin(){
-  if (map.getLayer('lalin')) { map.removeLayer('lalin'); map.removeSource('lalin'); }
-  if (!detail.lalin || !kunciTomTom) return;
-  map.addSource('lalin', {type:'raster', tileSize:256, attribution:'Traffic © TomTom',
-    tiles:[`https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=${encodeURIComponent(kunciTomTom)}`]});
-  map.addLayer({id:'lalin', type:'raster', source:'lalin'}, 'rel');
-}
-
-function terapkan(k){
-  const ya = detail[k];
-  document.querySelector(`[data-d="${k}"]`).setAttribute('aria-pressed', ya);
-  if (!siap) return;
-  if (k === 'umum') { tampakkan('rel', ya); tampakkan('rute-umum', ya); ruteUmum(); }
-  if (k === 'sepeda') { tampakkan('sepeda', ya); tampakkan('jalur-sepeda', ya); }
-  if (k === 'api') tampakkan('api', ya);
-  if (k === 'gedung') tampakkan('gedung', ya);
-  if (k === 'lalin') { $('form-kunci').hidden = !ya; pasangLalin(); }
-  if (k === 'udara') udara();
-}
-
-let nomorRute = 0, tundaDetail;
-async function ruteUmum(){
-  const no = ++nomorRute, sumber = map.getSource('rute-umum');
-  if (!detail.umum || map.getZoom() < 13) return sumber.setData(kosong());
-  const b = map.getBounds(), kotak = [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].join(',');
-  try {
-    const q = `[out:json][timeout:25];relation["type"="route"]["route"~"^(bus|trolleybus|tram|subway|light_rail|train|monorail)$"](${kotak});out geom(${kotak}) 60;`;
-    const r = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body:new URLSearchParams({data:q})});
-    const data = (await r.json()).elements;
-    if (no !== nomorRute) return;
-    const fitur = [];
-    for (const rel of data) {
-      const warnaRute = /^#[0-9a-f]{3,6}$/i.test(rel.tags?.colour || '') ? rel.tags.colour : '#3b3bf0';
-      for (const m of rel.members || []) {
-        if (m.type !== 'way' || !m.geometry) continue;
-        const garisRute = m.geometry.filter(Boolean).map(p => [p.lon, p.lat]);
-        if (garisRute.length > 1) fitur.push({type:'Feature', properties:{warna:warnaRute}, geometry:{type:'LineString', coordinates:garisRute}});
-      }
-    }
-    sumber.setData({type:'FeatureCollection', features:fitur});
-  } catch {} // jalur rel tetap tampil bila server rute sibuk
-}
-
-let penandaUdara = [], nomorUdara = 0;
-const warnaAqi = v => v <= 50 ? '#7ed957' : v <= 100 ? '#ffde59' : v <= 150 ? '#ff9f43' : v <= 200 ? '#ff5c5c' : v <= 300 ? '#b98cf0' : '#c2607a';
-async function udara(){
-  const no = ++nomorUdara;
-  const bersihkan = () => { penandaUdara.forEach(m => m.remove()); penandaUdara = []; };
-  if (!detail.udara) return bersihkan();
-  const c = map.getContainer(), titik = [];
-  for (const x of [0.2,0.5,0.8]) for (const y of [0.3,0.45,0.6,0.75]) {
-    const p = map.unproject([c.clientWidth*x, c.clientHeight*y]).wrap();
-    titik.push([p.lng, Math.max(-85, Math.min(85, p.lat))]);
-  }
-  try {
-    const r = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${titik.map(p => p[1].toFixed(3))}&longitude=${titik.map(p => p[0].toFixed(3))}&current=us_aqi`);
-    const data = [].concat(await r.json());
-    if (no !== nomorUdara) return;
-    bersihkan();
-    data.forEach((d,i) => {
-      const v = d.current?.us_aqi;
-      if (v == null) return;
-      const el = Object.assign(document.createElement('button'), {className:'aqi', textContent:Math.round(v), title:t('aqiInfo')});
-      el.style.background = warnaAqi(v);
-      el.onclick = e => { e.stopPropagation(); lapor(`${t('aqiInfo')}: ${Math.round(v)}`); };
-      penandaUdara.push(new maplibregl.Marker({element:el}).setLngLat(titik[i]).addTo(map));
-    });
-  } catch { if (no === nomorUdara) lapor(t('fail')); }
-}
-
-document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => {
-  const k = b.dataset.d;
-  detail[k] = !detail[k];
-  try { localStorage.setItem('detail-globe', JSON.stringify(detail)); } catch {}
-  terapkan(k);
-  if (k === 'gedung') map.easeTo(detail.gedung ? {pitch:55, zoom:Math.max(map.getZoom(), 15.5)} : {pitch:0});
-});
-$('kunci').value = kunciTomTom;
-$('form-kunci').onsubmit = e => {
-  e.preventDefault(); kunciTomTom = $('kunci').value.trim(); lapor('');
-  try { localStorage.setItem('kunci-tomtom', kunciTomTom); } catch {}
-  if (siap) pasangLalin();
-};
-Object.keys(detail).forEach(k => { document.querySelector(`[data-d="${k}"]`).setAttribute('aria-pressed', detail[k]); });
-map.on('load', pasangDetail); // dijalankan setelah lapisan 'rel' dan 'poi' tersedia
-map.on('moveend', () => { clearTimeout(tundaDetail); tundaDetail = setTimeout(() => { if (!siap) return; ruteUmum(); udara(); }, 900); });
 
 const langit = document.createElement('canvas');
 langit.width = langit.height = 600;
