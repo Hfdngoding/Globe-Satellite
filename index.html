@@ -783,7 +783,7 @@ async function saringOverture(){
     await pasangOverture();
     const kata = kunciOverture[filterKat] || [];
     const saring = ['all', ['!=',['get','operating_status'],'permanently_closed'], ['any', false, ...kata.map(k => ['in', k, teksKat])]];
-    if (filterKat) map.setLayoutProperty('ov-titik', 'icon-image', ikonUntuk(filterKat));
+    map.setLayoutProperty('ov-titik', 'icon-image', ikonPerJenis());
     for (const id of ['ov-titik','ov-nama']) {
       map.setFilter(id, saring);
       map.setLayoutProperty(id, 'visibility', filterKat ? 'visible' : 'none');
@@ -819,13 +819,34 @@ function cariLokal(q){
 map.on('load', async () => {
   try {
     await pasangOverture();
-    map.setLayoutProperty('ov-titik', 'icon-image', ikonUntuk('public'));
+    map.setLayoutProperty('ov-titik', 'icon-image', ikonPerJenis());
     for (const id of ['ov-titik','ov-nama']) {
-      map.setLayerZoomRange(id, id === 'ov-nama' ? 16 : 14, 24);
-      map.setFilter(id, ['!=', ['get','operating_status'], 'permanently_closed']);
+      map.setLayerZoomRange(id, 14, 24);
+      map.setFilter(id, ['all', ['!=', ['get','operating_status'], 'permanently_closed'], ['>=', ['to-number', ['get','confidence'], 1], 0.5]]);
     }
   } catch { overtureSiap = null; }
 });
+
+// Ikon sesuai jenis tempat; yang tidak dikenali memakai peniti polos
+function ikonPerJenis(){
+  const aturan = [
+    ['polisi',['police']], ['damkar',['fire_station','fire_department']], ['pos',['post_office']],
+    ['spbu',['gas_station','petrol','fuel']], ['cas',['charging']], ['parkir',['parking']],
+    ['masjid',['mosque']], ['gereja',['church']], ['pura',['hindu_temple']], ['vihara',['buddhist_temple']],
+    ['apotek',['pharmacy','drugstore']], ['gigi',['dentist','dental']], ['rs',['hospital','clinic','doctor','medical_center','midwife']],
+    ['atm',['atm']], ['bank',['bank','credit_union']], ['buku',['library']], ['sekolah',['school','college','university','kindergarten']],
+    ['public',['government','town_hall','city_hall','courthouse','embassy','public_service']],
+    ['kereta',['train_station','railway','subway','light_rail']], ['bus',['bus_']], ['kapal',['ferry','harbor','marina']],
+    ['kafe',['cafe','coffee']], ['roti',['bakery']], ['cepatsaji',['fast_food']], ['makan',['restaurant','food_court','eatery','diner']],
+    ['hotel',['hotel','lodging','guest_house','hostel','resort','accommodation']],
+    ['stadion',['stadium']], ['renang',['swimming']], ['olahraga',['sport','gym','fitness']], ['park',['park','playground','garden']],
+    ['museum',['museum','gallery']], ['bioskop',['cinema','theater','theatre']], ['sights',['attraction','monument','landmark','zoo']],
+    ['mal',['shopping_mall','shopping_center','department_store']], ['cuci',['laundry']], ['swalayan',['supermarket','grocery','convenience']],
+    ['shop',['store','shop','market','retail']]
+  ];
+  const ikon = k => map.hasImage('pin-' + k) ? 'pin-' + k : ikonUntuk('umum');
+  return ['case', ...aturan.flatMap(([k,kata]) => [['any', false, ...kata.map(x => ['in', x, teksKat])], ikon(k)]), ikonUntuk('umum')];
+}
 </script>
 </body>
 </html>
