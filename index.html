@@ -85,6 +85,8 @@ input:disabled{opacity:.4;cursor:default}
 #galeri figure{width:auto;min-width:0}
 #galeri img{width:100%;height:140px}
 #koordinat{display:block;padding:0;margin:0 0 8px;color:var(--aksen)}
+.mode{padding:7px 14px;border:1px solid var(--garis);border-radius:18px}
+.mode[aria-pressed=true]{background:var(--aksen);color:var(--kartu)}
 </style>
 </head>
 <body>
@@ -111,6 +113,8 @@ input:disabled{opacity:.4;cursor:default}
 <div id="panel" hidden>
   <div class="row"><label><span data-t="dark"></span><input type="checkbox" id="tema"></label></div>
   <select id="bahasa" aria-label="Language"><option value="en">English</option><option value="id">Bahasa Indonesia</option><option value="zh">中文</option><option value="hi">हिन्दी</option><option value="es">Español</option><option value="fr">Français</option><option value="ar">العربية</option><option value="pt">Português</option><option value="ru">Русский</option><option value="ja">日本語</option></select>
+  <div class="row"><button class="mode" data-mode="real">Bumi 3D realistis</button><button class="mode" data-mode="bersih">Blue Marble bersih</button></div>
+  <div class="row" id="baris-jam" hidden><label>Geser waktu matahari <input type="range" id="jam" min="-12" max="12" step="0.5" value="0"></label></div>
   <div class="row">
     <button id="bumi" data-t="globe"></button>
     <label><input type="checkbox" id="label" checked> <span data-t="names"></span></label>
@@ -292,37 +296,132 @@ function gibs(id, path, sumberMax, layerMax){
   map.addLayer({id, type:'raster', source:id, maxzoom:layerMax, paint:{'raster-opacity':['interpolate',['linear'],['zoom'],layerMax-2,1,layerMax,0]}}, map.getLayer('batas-negara') ? 'batas-negara' : 'nama');
 }
 map.on('load', () => {
-  // Citra NASA warna asli (laut gelap polos seperti foto dari orbit)
-  gibs('bm', 'BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg', 8, 7);
-  map.setPaintProperty('bm', 'raster-saturation', -0.2);
-  map.setPaintProperty('bm', 'raster-contrast', 0.08);
-  map.setPaintProperty('bm', 'raster-brightness-max', 0.93);
-  // Matahari dari arah kamera: seluruh sisi yang terlihat siang, hanya ada tepi atmosfer biru
-  map.setLight({anchor:'viewport', position:[1.5, 0, 0]});
-  map.setSky({'atmosphere-blend':['interpolate',['linear'],['zoom'],0,0.85,5,0.6,7,0]});
-  pasangAwan();
+  gibs('bm', 'BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg', 8, 7);
+  map.setSky({'atmosphere-blend':0}); // tanpa lapisan atmosfer bawaan (penyebab globe gelap)
+  pasang3D();
 });
 
-// Awan asli dari satelit (diperbarui tiap 3 jam), peta datar diubah ke proyeksi Mercator
-function pasangAwan(){
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    const c = document.createElement('canvas'), n = 2048;
-    c.width = c.height = n;
-    const x = c.getContext('2d');
-    const baris = y => (0.5 - Math.atan(Math.sinh(Math.PI * (1 - 2*y/n))) / Math.PI) * img.height;
-    for (let y = 0; y < n; y++) x.drawImage(img, 0, baris(y), img.width, baris(y+1) - baris(y), 0, y, n, 1);
-    map.addSource('awan-nyata', {type:'canvas', canvas:c, animate:false, attribution:'Awan: Matteason Live Cloud Maps (data EUMETSAT)',
-      coordinates:[[-180,85.051129],[180,85.051129],[180,-85.051129],[-180,-85.051129]]});
-    map.addLayer({id:'awan-nyata', type:'raster', source:'awan-nyata', maxzoom:7,
-      layout:{visibility: jenis === 'satelit' ? 'visible' : 'none'},
-      paint:{'raster-opacity':['interpolate',['linear'],['zoom'],3,0.92,5,0.6,7,0], 'raster-fade-duration':0}},
-      map.getLayer('batas-negara') ? 'batas-negara' : 'nama');
-  };
-  img.onerror = () => lapor(t('fail'));
-  img.src = 'https://clouds.matteason.co.uk/images/4096x2048/clouds-alpha.png';
+// ===== Mode 3D realistis: bola bumi digambar sendiri di atas peta saat tampilan globe =====
+let modeBumi = 'bersih';
+try { if (localStorage.getItem('mode-bumi') === 'real') modeBumi = 'real'; } catch {}
+let gambar3D = () => {};
+const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+const FS = `precision highp float;
+uniform sampler2D siang,malam,awan;
+uniform vec2 layar; uniform float R,D,bearing; uniform vec2 pusat; uniform vec3 matahari;
+const float PI=3.14159265;
+vec2 uv(vec3 n){return vec2(atan(n.x,n.z)/(2.*PI)+.5, .5-asin(clamp(n.y,-1.,1.))/PI);}
+void main(){
+  vec2 q=gl_FragCoord.xy-layar*.5;
+  float c=cos(bearing),s=sin(bearing); q=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);
+  vec3 o=vec3(0.,0.,R+D), d=normalize(vec3(q,-D));
+  float b=dot(o,d), h=b*b-dot(o,o)+R*R;
+  float cl=cos(pusat.y),sl=sin(pusat.y),co=cos(pusat.x),so=sin(pusat.x);
+  mat3 M=mat3(vec3(co,0.,-so), vec3(-so*sl,cl,-co*sl), vec3(so*cl,sl,co*cl));
+  if(h<0.){ // pinggiran atmosfer biru
+    vec3 dekat=o-d*b; float t=(length(dekat)-R)/R;
+    float terang=smoothstep(-.25,.35,dot(M*normalize(dekat),matahari));
+    gl_FragColor=vec4(vec3(.3,.56,1.)*exp(-t*55.)*terang,1.); return; }
+  vec3 titik=o+d*(-b-sqrt(h)), n=M*normalize(titik), v=M*(-d);
+  float ndl=dot(n,matahari), hari=smoothstep(-.12,.18,ndl);
+  vec3 asli=texture2D(siang,uv(n)).rgb;
+  float laut=smoothstep(.02,.1,asli.b-asli.r);
+  vec3 dasar=mix(asli,asli*vec3(.55,.65,.78),laut);
+  float aw=texture2D(awan,uv(n)).a;
+  vec3 geser=matahari-n*ndl;
+  float bayang=texture2D(awan,uv(normalize(n+geser*.008))).a;
+  vec3 w=dasar*(.08+1.05*max(ndl,0.))*(1.-.5*bayang*hari);
+  float kilau=max(dot(n,normalize(matahari+v)),0.);
+  w+=vec3(1.,.88,.68)*(pow(kilau,180.)*.8+pow(kilau,22.)*.3)*laut*hari*(1.-aw);
+  w=mix(w,vec3(.04+max(ndl,0.)),aw*.93);
+  vec3 senja=vec3(1.,.55,.3)*smoothstep(.3,0.,abs(ndl-.05));
+  w=mix(w,w*senja*1.6,.45*smoothstep(.3,0.,abs(ndl-.05)));
+  vec3 gelap=asli*.07+texture2D(malam,uv(n)).rgb*vec3(1.,.82,.55)*(1.-aw*.7);
+  w=mix(gelap,w,hari);
+  float tepi=1.-max(dot(n,v),0.);
+  w=mix(w,vec3(.35,.58,.95)*(.15+.85*hari),pow(tepi,3.)*.8);
+  gl_FragColor=vec4(w,1.);
+}`;
+function matahariKini(geserJam){
+  const w = new Date(Date.now() + geserJam*36e5);
+  const hari = (w - Date.UTC(w.getUTCFullYear(),0,1))/864e5;
+  const lat = -23.44*Math.PI/180*Math.cos(2*Math.PI*(hari+10)/365);
+  const lon = (12 - w.getUTCHours() - w.getUTCMinutes()/60)*15*Math.PI/180;
+  return [Math.cos(lat)*Math.sin(lon), Math.sin(lat), Math.cos(lat)*Math.cos(lon)];
 }
+function pasang3D(){
+  const c = document.createElement('canvas');
+  c.id = 'bumi3d'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  map.getCanvas().after(c);
+  const gl = c.getContext('webgl');
+  if (!gl) return lapor(t('err'));
+  const prog = gl.createProgram();
+  for (const [jenisS, kode] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+    const sh = gl.createShader(jenisS); gl.shaderSource(sh, kode); gl.compileShader(sh); gl.attachShader(prog, sh);
+  }
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return lapor(t('err'));
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const U = n => gl.getUniformLocation(prog, n);
+  const wms = (layer) => `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=4096&HEIGHT=2048&FORMAT=image/jpeg`;
+  let dimuat = false, siapGambar = 0;
+  const muat = () => {
+    dimuat = true; lapor(t('wait'));
+    [['siang', wms('BlueMarble_ShadedRelief_Bathymetry')], ['malam', wms('VIIRS_CityLights_2012')],
+     ['awan', 'https://clouds.matteason.co.uk/images/4096x2048/clouds-alpha.png']].forEach(([nama, url], i) => {
+      const img = new Image(); img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.uniform1i(U(nama), i);
+        if (++siapGambar === 3) { lapor(''); gambar3D(); }
+      };
+      img.onerror = () => lapor(t('fail'));
+      img.src = url;
+    });
+  };
+  gambar3D = () => {
+    const z = map.getZoom(), aktif = modeBumi === 'real' && jenis === 'satelit' && z < 5.5;
+    if (aktif && !dimuat) muat();
+    c.style.display = aktif && siapGambar === 3 ? 'block' : 'none';
+    if (c.style.display === 'none') return;
+    c.style.opacity = Math.min(1, (5.5 - z)/1.5);
+    const skala = Math.min(devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight;
+    if (c.width !== Math.round(w*skala)) c.width = Math.round(w*skala);
+    if (c.height !== Math.round(h*skala)) c.height = Math.round(h*skala);
+    gl.viewport(0, 0, c.width, c.height);
+    const pst = map.getCenter(), rad = Math.PI/180;
+    gl.uniform2f(U('layar'), c.width, c.height);
+    gl.uniform1f(U('R'), 512*2**z/(2*Math.PI*Math.cos(pst.lat*rad))*skala);
+    gl.uniform1f(U('D'), 1.5*h*skala);
+    gl.uniform1f(U('bearing'), map.getBearing()*rad);
+    gl.uniform2f(U('pusat'), pst.lng*rad, pst.lat*rad);
+    gl.uniform3fv(U('matahari'), matahariKini(Number($('jam').value)));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  map.on('render', gambar3D);
+  setInterval(gambar3D, 60000);
+  pakaiMode(modeBumi);
+}
+function pakaiMode(x){
+  modeBumi = x;
+  try { localStorage.setItem('mode-bumi', x); } catch {}
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === x));
+  $('baris-jam').hidden = x !== 'real';
+  map.setMaxPitch(x === 'real' ? 0 : 60);
+  gambar3D();
+}
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+  if (jenis !== 'satelit') { pakaiJenis('satelit'); }
+  pakaiMode(b.dataset.mode);
+});
+$('jam').oninput = () => gambar3D();
 
 let siap = false;
 const warnaGaris = {
@@ -340,7 +439,7 @@ function pakaiJenis(x){
   if (!siap) return;
   if (!satelit && $('landsat').checked) { $('landsat').checked = false; $('landsat').onchange({target:$('landsat')}); }
   const atur = (id, tampak) => map.getLayer(id) && map.setLayoutProperty(id, 'visibility', tampak ? 'visible' : 'none');
-  atur('foto', satelit); atur('bm', satelit); atur('awan-nyata', satelit); atur('nama', satelit && $('label').checked);
+  atur('foto', satelit); atur('bm', satelit); gambar3D(); atur('nama', satelit && $('label').checked);
   atur('bayang', x === 'medan');
   dasarPolos(x, $('label').checked);
   garis.forEach((id,i) => map.getLayer(id) && map.setPaintProperty(id, 'line-color', palet[i]));
