@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Globe Satelit</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<style>
+:root{--kartu:#fff;--teks:#1f2328;--redup:#667085;--garis:#e6e8ec;--aksen:#0b6e69}
+@media (prefers-color-scheme:dark){:root{--kartu:#1c2024;--teks:#eef1f4;--redup:#a3acb8;--garis:#31373e;--aksen:#4fd1c5}}
+html,body,#map{margin:0;height:100%}
+body{font:14px/1.4 Roboto,system-ui,sans-serif;background:#000;color:var(--teks)}
+button,input,select{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--aksen);outline-offset:2px}
+#atas{position:absolute;z-index:3;top:12px;left:12px;width:400px;display:flex;align-items:center;background:var(--kartu);border-radius:28px;box-shadow:0 2px 10px #0006;padding:4px}
+#menu{width:44px;height:44px;font-size:20px}
+#cari{flex:1;display:flex;min-width:0}
+#q{flex:1;min-width:0;border:0;background:none;font-size:16px;outline:0}
+#cari button{color:var(--aksen);font-weight:600;padding:0 14px;height:44px}
+#hasil,#panel{position:absolute;left:12px;width:408px;box-sizing:border-box;background:var(--kartu);border-radius:20px;box-shadow:0 2px 14px #0006;overflow:auto}
+#hasil{z-index:4;top:72px;max-height:65%}
+#hasil:empty,#panel[hidden]{display:none}
+#hasil button{display:block;width:100%;text-align:start;padding:11px 18px;border-bottom:1px solid var(--garis)}
+#hasil small{display:block;color:var(--redup);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#panel{z-index:2;top:72px;max-height:calc(100% - 90px);padding:16px 18px}
+.row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--garis)}
+.row label{display:flex;justify-content:space-between;align-items:center;width:100%;gap:12px}
+input[type=checkbox]{appearance:none;flex:none;width:40px;height:22px;border-radius:11px;background:#8a929c;cursor:pointer;margin:0;position:relative}
+input[type=checkbox]::after{content:"";position:absolute;width:18px;height:18px;top:2px;left:2px;border-radius:50%;background:#fff}
+input[type=checkbox]:checked{background:var(--aksen)}
+input[type=checkbox]:checked::after{left:20px}
+input[type=range]{width:55%;accent-color:var(--aksen)}
+#bahasa{width:100%;background:var(--kartu);border:1px solid var(--garis);border-radius:10px;padding:8px}
+#bumi,#reset{padding:7px 14px;border:1px solid var(--garis);border-radius:18px}
+a{color:var(--aksen)}
+.row span[style]{background:#1c2024;border-radius:10px;padding:2px 8px;font-size:12px}
+#pesan{position:absolute;top:76px;left:18px;right:60px;color:#fff;text-shadow:0 0 4px #000;pointer-events:none}
+.maplibregl-ctrl-top-right{top:8px}
+@media (max-width:600px){#atas{right:12px;width:auto}#hasil{right:12px;width:auto}#panel{left:0;right:0;width:auto;top:auto;bottom:0;max-height:60%;border-radius:20px 20px 0 0}.maplibregl-ctrl-top-right{top:68px}}
+#chips{position:absolute;z-index:1;top:70px;left:12px;right:12px;display:flex;gap:8px;overflow-x:auto;padding:2px}
+#chips button,#lokasi{background:var(--kartu);box-shadow:0 1px 6px #0006}
+#chips button{flex:none;padding:7px 14px;border-radius:18px}
+#lokasi{position:absolute;right:12px;bottom:48px;width:56px;height:56px;border-radius:16px;display:grid;place-items:center}
+#pesan{top:116px}
+.maplibregl-ctrl-top-right,.maplibregl-ctrl-top-right{top:120px!important}
+.maplibregl-popup-content{color:#111}
+#pesan{z-index:5;top:118px;bottom:auto}
+#status:not(:empty){display:inline-block;background:#000d;padding:8px 12px;border-radius:10px}
+#chips{scrollbar-width:none}
+#chips::-webkit-scrollbar{display:none}
+#kartu{position:absolute;z-index:2;left:12px;bottom:12px;width:408px;box-sizing:border-box;max-height:52%;overflow:auto;background:var(--kartu);border-radius:20px;box-shadow:0 2px 14px #0006;padding:14px 16px}
+#kartu[hidden]{display:none}
+#kartu h2{margin:0;font-size:20px;padding-right:36px}
+#kartu p{margin:4px 0 10px;color:var(--redup)}
+#tutup{position:absolute;top:8px;right:8px;width:36px;height:36px}
+.aksi{display:flex;gap:8px;overflow-x:auto}
+.aksi>*{flex:none;border:1px solid var(--garis);border-radius:18px;padding:7px 14px;text-decoration:none}
+#galeri{display:flex;gap:8px;overflow-x:auto;margin-top:10px}
+#galeri figure{margin:0;flex:none;width:160px;font-size:11px;color:var(--redup)}
+#galeri img{width:160px;height:120px;object-fit:cover;border-radius:12px}
+@media (max-width:600px){#kartu{left:0;right:0;bottom:0;width:auto;border-radius:20px 20px 0 0}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="pesan"><div id="status" role="status"></div></div>
+<div id="atas">
+<button id="menu" aria-label="Menu" aria-expanded="false">☰</button>
+<form id="cari"><input type="search" id="q" autocomplete="off" placeholder="Cari tempat apa saja" aria-label="Cari tempat"><button data-t="go"></button></form>
+</div>
+<div id="chips"><button data-k="food" data-t="food"></button><button data-k="hotel" data-t="hotel"></button><button data-k="fuel" data-t="fuel"></button><button data-k="health" data-t="health"></button><button data-k="worship" data-t="worship"></button><button data-k="atm" data-t="atm"></button><button data-k="school" data-t="school"></button><button data-k="shop" data-t="shop"></button></div>
+<button id="lokasi" aria-label="GPS"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></button>
+<div id="kartu" hidden><button id="tutup">✕</button><h2 id="nama"></h2><p id="alamat"></p>
+<div class="aksi"><button id="rute" data-t="route"></button><button id="bagi" data-t="share"></button><a id="ulas" target="_blank" data-t="reviews"></a><a id="lama" target="_blank" data-t="old"></a></div>
+<div id="galeri"></div></div>
+<div id="hasil"></div>
+<div id="panel" hidden>
+  <select id="bahasa" aria-label="Language"><option value="en">English</option><option value="id">Bahasa Indonesia</option><option value="zh">中文</option><option value="hi">हिन्दी</option><option value="es">Español</option><option value="fr">Français</option><option value="ar">العربية</option><option value="pt">Português</option><option value="ru">Русский</option><option value="ja">日本語</option></select>
+  <div class="row">
+    <button id="bumi" data-t="globe"></button>
+    <label><input type="checkbox" id="label" checked> <span data-t="names"></span></label>
+    <label><input type="checkbox" id="batas" checked> <span data-t="borders"></span></label>
+    <label><input type="checkbox" id="landsat"> <span data-t="landsat"></span></label>
+  </div>
+  <div class="row"><label><span data-t="saturation"></span><input type="range" id="sat" min="-0.8" max="0.5" step="0.05" value="0"></label></div>
+<div class="row"><label><span data-t="contrast"></span><input type="range" id="kon" min="-0.4" max="0.4" step="0.05" value="0"></label></div>
+<div class="row"><label><span data-t="brightness"></span><input type="range" id="ter" min="0.6" max="1" step="0.05" value="1"></label></div>
+<div class="row"><button id="reset" data-t="reset"></button></div>
+<div class="row"><span data-t="compare"></span> <a id="g" target="_blank">Google</a> <a id="b" target="_blank">Bing</a> <a id="c" target="_blank">Copernicus</a></div>
+  <div class="row"><span style="color:#fff">■ <span data-t="l1"></span></span><span style="color:#ffd166">■ <span data-t="l2"></span></span><span style="color:#ff8fab">■ <span data-t="l3"></span></span><span style="color:#7ee787">■ <span data-t="l4"></span></span><span style="color:#8fd3ff">■ <span data-t="l5"></span></span></div>
+  
+</div>
+<script>
+const T = {"en": {"ph": "Search any place", "go": "Search", "globe": "View globe", "names": "Place names", "borders": "Borders", "landsat": "Landsat, last 16 days (30 m)", "compare": "Compare:", "l1": "Country", "l2": "State/Province", "l3": "County/Regency/City", "l4": "District", "l5": "Village", "wait": "Searching…", "none": "Not found. Add a city or country.", "fail": "Search failed. Check your connection.", "zoom": "Zoom in to see Landsat.", "err": "The map could not load. Open this file in Chrome or Edge.", "saturation": "Saturation", "contrast": "Contrast", "brightness": "Brightness", "reset": "Reset colors", "food": "Food", "hotel": "Hotels", "fuel": "Fuel", "health": "Health", "worship": "Worship", "atm": "ATM & banks", "school": "Schools", "shop": "Shopping", "gps": "Location unavailable. Allow location access and open over HTTPS.", "near": "Zoom in first.", "route": "Directions", "clear": "Clear history", "share": "Share", "reviews": "Reviews on Google", "nophoto": "No free photos here.", "old": "Older imagery", "close": "Close"}, "id": {"ph": "Cari tempat apa saja", "go": "Cari", "globe": "Lihat bumi", "names": "Nama tempat", "borders": "Batas wilayah", "landsat": "Landsat 16 hari terakhir (30 m)", "compare": "Bandingkan:", "l1": "Negara", "l2": "Provinsi/Negara bagian", "l3": "Kabupaten/Kota", "l4": "Kecamatan/Distrik", "l5": "Desa/Kelurahan", "wait": "Mencari…", "none": "Tidak ditemukan. Tambahkan nama kota atau negara.", "fail": "Pencarian gagal. Periksa koneksi internet.", "zoom": "Zoom lebih dekat untuk melihat Landsat.", "err": "Peta gagal dimuat. Buka file ini di Chrome atau Edge.", "saturation": "Saturasi", "contrast": "Kontras", "brightness": "Kecerahan", "reset": "Reset warna", "food": "Makan", "hotel": "Hotel", "fuel": "SPBU", "health": "Kesehatan", "worship": "Tempat ibadah", "atm": "ATM & bank", "school": "Sekolah", "shop": "Belanja", "gps": "Lokasi tidak tersedia. Izinkan akses lokasi dan buka lewat HTTPS.", "near": "Zoom lebih dekat dulu.", "route": "Rute", "clear": "Hapus riwayat", "share": "Bagikan", "reviews": "Ulasan di Google", "nophoto": "Belum ada foto gratis di sini.", "old": "Citra lama", "close": "Tutup"}, "zh": {"ph": "搜索任何地点", "go": "搜索", "globe": "查看地球", "names": "地名", "borders": "边界", "landsat": "Landsat 最近16天（30米）", "compare": "对比：", "l1": "国家", "l2": "省/州", "l3": "市/县", "l4": "区", "l5": "村", "wait": "正在搜索…", "none": "未找到。请加上城市或国家。", "fail": "搜索失败。请检查网络。", "zoom": "放大以查看 Landsat。", "err": "地图加载失败。请用 Chrome 或 Edge 打开此文件。", "saturation": "饱和度", "contrast": "对比度", "brightness": "亮度", "reset": "重置颜色", "food": "美食", "hotel": "酒店", "fuel": "加油站", "health": "医疗", "worship": "宗教场所", "atm": "银行和ATM", "school": "学校", "shop": "购物", "gps": "无法定位。请允许位置权限并通过 HTTPS 打开。", "near": "请先放大。", "route": "路线", "clear": "清除历史记录", "share": "分享", "reviews": "Google 评价", "nophoto": "此处暂无免费照片。", "old": "历史影像", "close": "关闭"}, "hi": {"ph": "कोई भी जगह खोजें", "go": "खोजें", "globe": "पृथ्वी देखें", "names": "स्थानों के नाम", "borders": "सीमाएँ", "landsat": "Landsat, पिछले 16 दिन (30 मी)", "compare": "तुलना करें:", "l1": "देश", "l2": "राज्य/प्रांत", "l3": "ज़िला/शहर", "l4": "तहसील", "l5": "गाँव", "wait": "खोज जारी…", "none": "नहीं मिला। शहर या देश जोड़ें।", "fail": "खोज विफल। इंटरनेट जाँचें।", "zoom": "Landsat देखने के लिए ज़ूम करें।", "err": "नक्शा लोड नहीं हुआ। इस फ़ाइल को Chrome या Edge में खोलें।", "saturation": "संतृप्ति", "contrast": "कंट्रास्ट", "brightness": "चमक", "reset": "रंग रीसेट करें", "food": "भोजन", "hotel": "होटल", "fuel": "पेट्रोल पंप", "health": "स्वास्थ्य", "worship": "पूजा स्थल", "atm": "ATM और बैंक", "school": "स्कूल", "shop": "खरीदारी", "gps": "स्थान उपलब्ध नहीं। अनुमति दें और HTTPS से खोलें।", "near": "पहले ज़ूम करें।", "route": "रास्ता", "clear": "इतिहास मिटाएँ", "share": "साझा करें", "reviews": "Google पर समीक्षाएँ", "nophoto": "यहाँ कोई मुफ़्त फ़ोटो नहीं।", "old": "पुरानी तस्वीरें", "close": "बंद करें"}, "es": {"ph": "Busca cualquier lugar", "go": "Buscar", "globe": "Ver el globo", "names": "Nombres", "borders": "Fronteras", "landsat": "Landsat, últimos 16 días (30 m)", "compare": "Comparar:", "l1": "País", "l2": "Estado/Provincia", "l3": "Condado/Ciudad", "l4": "Distrito", "l5": "Pueblo", "wait": "Buscando…", "none": "Sin resultados. Añade ciudad o país.", "fail": "La búsqueda falló. Revisa tu conexión.", "zoom": "Acércate para ver Landsat.", "err": "No se pudo cargar el mapa. Abre este archivo en Chrome o Edge.", "saturation": "Saturación", "contrast": "Contraste", "brightness": "Brillo", "reset": "Restablecer colores", "food": "Comida", "hotel": "Hoteles", "fuel": "Gasolina", "health": "Salud", "worship": "Culto", "atm": "Cajeros y bancos", "school": "Escuelas", "shop": "Compras", "gps": "Ubicación no disponible. Permite el acceso y abre por HTTPS.", "near": "Acércate primero.", "route": "Cómo llegar", "clear": "Borrar historial", "share": "Compartir", "reviews": "Opiniones en Google", "nophoto": "No hay fotos libres aquí.", "old": "Imágenes antiguas", "close": "Cerrar"}, "fr": {"ph": "Rechercher un lieu", "go": "Rechercher", "globe": "Voir le globe", "names": "Noms des lieux", "borders": "Frontières", "landsat": "Landsat, 16 derniers jours (30 m)", "compare": "Comparer :", "l1": "Pays", "l2": "État/Province", "l3": "Comté/Ville", "l4": "District", "l5": "Village", "wait": "Recherche…", "none": "Introuvable. Ajoutez une ville ou un pays.", "fail": "Échec de la recherche. Vérifiez la connexion.", "zoom": "Zoomez pour voir Landsat.", "err": "La carte n’a pas pu se charger. Ouvrez ce fichier dans Chrome ou Edge.", "saturation": "Saturation", "contrast": "Contraste", "brightness": "Luminosité", "reset": "Réinitialiser", "food": "Restaurants", "hotel": "Hôtels", "fuel": "Carburant", "health": "Santé", "worship": "Lieux de culte", "atm": "Banques", "school": "Écoles", "shop": "Courses", "gps": "Position indisponible. Autorisez l’accès et ouvrez en HTTPS.", "near": "Zoomez d’abord.", "route": "Itinéraire", "clear": "Effacer l’historique", "share": "Partager", "reviews": "Avis sur Google", "nophoto": "Aucune photo libre ici.", "old": "Anciennes images", "close": "Fermer"}, "ar": {"ph": "ابحث عن أي مكان", "go": "بحث", "globe": "عرض الكرة الأرضية", "names": "أسماء الأماكن", "borders": "الحدود", "landsat": "Landsat آخر 16 يومًا (30 م)", "compare": "قارن:", "l1": "الدولة", "l2": "الولاية/المقاطعة", "l3": "المحافظة/المدينة", "l4": "الناحية", "l5": "القرية", "wait": "جارٍ البحث…", "none": "لا نتائج. أضف اسم المدينة أو الدولة.", "fail": "فشل البحث. تحقق من الاتصال.", "zoom": "قرّب لرؤية Landsat.", "err": "تعذر تحميل الخريطة. افتح الملف في Chrome أو Edge.", "saturation": "التشبع", "contrast": "التباين", "brightness": "السطوع", "reset": "إعادة ضبط الألوان", "food": "مطاعم", "hotel": "فنادق", "fuel": "وقود", "health": "صحة", "worship": "دور العبادة", "atm": "صراف وبنوك", "school": "مدارس", "shop": "تسوق", "gps": "الموقع غير متاح. اسمح بالوصول وافتح عبر HTTPS.", "near": "قرّب أولاً.", "route": "الاتجاهات", "clear": "مسح السجل", "share": "مشاركة", "reviews": "التقييمات على Google", "nophoto": "لا توجد صور مجانية هنا.", "old": "صور أقدم", "close": "إغلاق"}, "pt": {"ph": "Pesquise qualquer lugar", "go": "Pesquisar", "globe": "Ver o globo", "names": "Nomes dos locais", "borders": "Fronteiras", "landsat": "Landsat, últimos 16 dias (30 m)", "compare": "Comparar:", "l1": "País", "l2": "Estado/Província", "l3": "Município/Cidade", "l4": "Distrito", "l5": "Vila", "wait": "Pesquisando…", "none": "Não encontrado. Acrescente cidade ou país.", "fail": "A pesquisa falhou. Verifique a conexão.", "zoom": "Aproxime para ver o Landsat.", "err": "O mapa não carregou. Abra este arquivo no Chrome ou Edge.", "saturation": "Saturação", "contrast": "Contraste", "brightness": "Brilho", "reset": "Redefinir cores", "food": "Comida", "hotel": "Hotéis", "fuel": "Combustível", "health": "Saúde", "worship": "Culto", "atm": "Bancos e ATM", "school": "Escolas", "shop": "Compras", "gps": "Localização indisponível. Permita o acesso e abra via HTTPS.", "near": "Aproxime primeiro.", "route": "Rotas", "clear": "Limpar histórico", "share": "Compartilhar", "reviews": "Avaliações no Google", "nophoto": "Sem fotos livres aqui.", "old": "Imagens antigas", "close": "Fechar"}, "ru": {"ph": "Поиск любого места", "go": "Найти", "globe": "Показать глобус", "names": "Названия", "borders": "Границы", "landsat": "Landsat за 16 дней (30 м)", "compare": "Сравнить:", "l1": "Страна", "l2": "Регион/Штат", "l3": "Район/Город", "l4": "Округ", "l5": "Село", "wait": "Поиск…", "none": "Не найдено. Добавьте город или страну.", "fail": "Ошибка поиска. Проверьте интернет.", "zoom": "Приблизьте, чтобы увидеть Landsat.", "err": "Карта не загрузилась. Откройте файл в Chrome или Edge.", "saturation": "Насыщенность", "contrast": "Контраст", "brightness": "Яркость", "reset": "Сбросить цвета", "food": "Еда", "hotel": "Отели", "fuel": "АЗС", "health": "Здоровье", "worship": "Храмы", "atm": "Банки", "school": "Школы", "shop": "Магазины", "gps": "Геолокация недоступна. Разрешите доступ и откройте по HTTPS.", "near": "Сначала приблизьте.", "route": "Маршрут", "clear": "Очистить историю", "share": "Поделиться", "reviews": "Отзывы в Google", "nophoto": "Здесь нет свободных фото.", "old": "Старые снимки", "close": "Закрыть"}, "ja": {"ph": "場所を検索", "go": "検索", "globe": "地球を表示", "names": "地名", "borders": "境界線", "landsat": "Landsat 直近16日（30m）", "compare": "比較：", "l1": "国", "l2": "州・都道府県", "l3": "郡・市", "l4": "区", "l5": "村", "wait": "検索中…", "none": "見つかりません。市や国を追加してください。", "fail": "検索に失敗しました。接続を確認してください。", "zoom": "拡大すると Landsat が表示されます。", "err": "地図を読み込めません。Chrome か Edge で開いてください。", "saturation": "彩度", "contrast": "コントラスト", "brightness": "明るさ", "reset": "色をリセット", "food": "飲食", "hotel": "ホテル", "fuel": "給油所", "health": "医療", "worship": "礼拝所", "atm": "銀行・ATM", "school": "学校", "shop": "買い物", "gps": "現在地を取得できません。許可して HTTPS で開いてください。", "near": "先に拡大してください。", "route": "経路", "clear": "履歴を消去", "share": "共有", "reviews": "Googleの口コミ", "nophoto": "無料の写真はありません。", "old": "過去の画像", "close": "閉じる"}};
+const awal = (navigator.language || 'en').slice(0,2);
+let bhs = T[awal] ? awal : 'en';
+const t = k => T[bhs][k];
+const gantiBahasa = b => {
+  bhs = b;
+  document.documentElement.lang = b;
+  document.getElementById('panel').dir = b === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
+  document.getElementById('q').placeholder = t('ph');
+  document.getElementById('bahasa').value = b;
+};
+gantiBahasa(bhs);
+document.getElementById('bahasa').onchange = e => gantiBahasa(e.target.value);
+document.getElementById('menu').onclick = e => {
+  const p = document.getElementById('panel');
+  p.hidden = !p.hidden;
+  document.getElementById('hasil').replaceChildren();
+  e.target.setAttribute('aria-expanded', !p.hidden);
+};
+const lapor = pesan => document.getElementById('status').textContent = pesan;
+addEventListener('error', () => lapor(t('err')));
+if (!window.maplibregl) lapor(t('err'));
+const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const raster = (path, attribution) => ({type:'raster', tiles:[esri+path+'/MapServer/tile/{z}/{y}/{x}'], tileSize:256, maxzoom:18, attribution});
+const map = new maplibregl.Map({
+  container:'map', center:[110,-3], zoom:2, maxZoom:20,
+  style:{version:8, projection:{type:'globe'},
+    sources:{foto:raster('World_Imagery','Citra: Esri, Maxar, Earthstar Geographics'), nama:raster('Reference/World_Boundaries_and_Places','Esri')},
+    layers:[{id:'foto',type:'raster',source:'foto'},{id:'nama',type:'raster',source:'nama'}]}
+});
+map.on('error', e => e.sourceId?.startsWith('ls') || lapor('Error peta: ' + (e.error?.message || 'tidak diketahui')));
+map.addControl(new maplibregl.NavigationControl(), 'top-right');
+map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
+
+const $ = id => document.getElementById(id);
+const terbang = (center, zoom) => map.flyTo({center, zoom, duration:3500});
+$('bumi').onclick = () => map.flyTo({zoom:2});
+$('label').onchange = e => map.setLayoutProperty('nama','visibility', e.target.checked ? 'visible' : 'none');
+
+function tautan(){
+  const {lat,lng} = map.getCenter(), z = Math.round(map.getZoom());
+  $('g').href = `https://www.google.com/maps/@?api=1&map_action=map&center=${lat},${lng}&zoom=${z}&basemap=satellite`;
+  $('b').href = `https://www.bing.com/maps?cp=${lat}~${lng}&lvl=${z}&style=h`;
+  $('c').href = `https://browser.dataspace.copernicus.eu/?zoom=${Math.min(z,16)}&lat=${lat}&lng=${lng}`;
+}
+map.on('moveend', tautan); tautan();
+
+const garis = ['batas-negara','batas-provinsi','batas-kab','batas-kec','batas-desa'];
+map.on('load', () => {
+  map.addSource('adm', {type:'vector', url:'https://tiles.openfreemap.org/planet'});
+  [[[2],0,'#fff',2], [[3,4],3,'#ffd166',1.4], [[5],7,'#ff8fab',1.2], [[6],9,'#7ee787',1], [[7,8],11,'#8fd3ff',0.8]].forEach(([lv,min,warna,lebar],i) =>
+    map.addLayer({id:garis[i], type:'line', source:'adm', 'source-layer':'boundary', minzoom:min,
+      filter:['all', ['match',['get','admin_level'],lv,true,false], ['!=',['get','maritime'],1]],
+      paint:{'line-color':warna,'line-width':lebar}}, 'nama'));
+  map.addSource('pilih', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
+  map.addLayer({id:'pilih', type:'line', source:'pilih', paint:{'line-color':'#ff3b30','line-width':3}});
+});
+$('batas').onchange = e => garis.forEach(id => map.setLayoutProperty(id,'visibility', e.target.checked ? 'visible' : 'none'));
+
+$('landsat').onchange = e => {
+  for (let i = 16; i >= 1; i--) {
+    const id = 'ls' + i;
+    if (map.getLayer(id)) { map.removeLayer(id); map.removeSource(id); }
+    if (!e.target.checked) continue;
+    const tgl = new Date(Date.now() - i*864e5).toISOString().slice(0,10);
+    map.addSource(id, {type:'raster', tileSize:256, minzoom:7, maxzoom:12, attribution:'NASA GIBS HLS',
+      tiles:[`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/HLS_L30_Nadir_BRDF_Adjusted_Reflectance/default/${tgl}/GoogleMapsCompatible_Level12/{z}/{y}/{x}.png`]});
+    map.addLayer({id, type:'raster', source:id, maxzoom:14}, map.getLayer(garis[0]) ? garis[0] : 'nama');
+  }
+  if (map.getLayer('awan')) { map.removeLayer('awan'); map.removeSource('awan'); }
+  if (e.target.checked) {
+    const kemarin = new Date(Date.now() - 2*864e5).toISOString().slice(0,10);
+    gibs('awan', `VIIRS_NOAA20_CorrectedReflectance_TrueColor/default/${kemarin}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`, 9, 7);
+  }
+};
+
+let tunda, urutan = 0;
+const tampil = daftar => $('hasil').replaceChildren(...daftar.map(([judul, ket, aksi]) => {
+  const tombol = document.createElement('button'), a = document.createElement('b'), k = document.createElement('small');
+  a.textContent = judul; k.textContent = ket; tombol.append(a, k); tombol.onclick = aksi;
+  return tombol;
+}));
+const selesai = () => { $('hasil').replaceChildren(); $('panel').hidden = true; $('menu').setAttribute('aria-expanded', false); $('q').blur(); lapor(''); };
+$('q').oninput = () => {
+  clearTimeout(tunda);
+  const q = $('q').value.trim(), no = ++urutan;
+  if (q.length < 3) return q ? $('hasil').replaceChildren() : riwayat();
+  tunda = setTimeout(async () => {
+    try {
+      const r = await fetch('https://photon.komoot.io/api/?limit=8&q=' + encodeURIComponent(q));
+      const data = (await r.json()).features;
+      if (no !== urutan) return;
+      $('panel').hidden = true;
+      tampil(data.map(f => {
+        const p = f.properties;
+        return [p.name || p.street || q, [p.street, p.district, p.city, p.county, p.state, p.country].filter(Boolean).join(', '), () => {
+          $('q').value = p.name || q; selesai();
+          simpan(p.name || p.street || q, [p.city, p.state, p.country].filter(Boolean).join(', '), f.geometry.coordinates);
+          map.getSource('pilih')?.setData({type:'FeatureCollection', features:[]});
+          terbang(f.geometry.coordinates, 16);
+        }];
+      }));
+    } catch {}
+  }, 400);
+};
+
+function pilih(d){
+  simpan(d.name || d.display_name.split(',')[0], d.display_name, [Number(d.lon), Number(d.lat)]);
+  const [s,n,w,t] = d.boundingbox.map(Number);
+  map.getSource('pilih')?.setData(/Polygon|Line/.test(d.geojson.type) ? d.geojson : {type:'FeatureCollection', features:[]});
+  map.fitBounds([[w,s],[t,n]], {padding:40, maxZoom:17.5, duration:3000});
+  selesai();
+}
+
+$('cari').onsubmit = async e => {
+  e.preventDefault();
+  const q = $('q').value.trim().replace(/^((tolong|cari|carikan|tampilkan|tunjukkan|lihat|buka|lokasi|peta|dimana|di mana|letak)\s+)+/i,'');
+  if (!q) return;
+  clearTimeout(tunda); urutan++; lapor(t('wait')); $('q').blur();
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&polygon_geojson=1&polygon_threshold=0.0005&accept-language=' + bhs + '&q=' + encodeURIComponent(q));
+    const data = await r.json();
+    if (!data.length) return lapor(t('none'));
+    lapor('');
+    if (data.length === 1) return pilih(data[0]);
+    tampil(data.map(d => [d.name || d.display_name.split(',')[0], d.display_name, () => pilih(d)]));
+    $('panel').hidden = true;
+  } catch { lapor(t('fail')); }
+};
+
+const warna = {sat:'raster-saturation', kon:'raster-contrast', ter:'raster-brightness-max'};
+for (const [id, prop] of Object.entries(warna)) $(id).oninput = e => map.getLayer('foto') && map.setPaintProperty('foto', prop, Number(e.target.value));
+$('reset').onclick = () => Object.keys(warna).forEach(id => { $(id).value = $(id).defaultValue; $(id).oninput({target:$(id)}); });
+
+const geo = new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true, timeout:15000}, trackUserLocation:true, showAccuracyCircle:true, fitBoundsOptions:{maxZoom:17}});
+map.addControl(geo, 'bottom-right');
+document.querySelector('.maplibregl-ctrl-geolocate').parentElement.style.display = 'none';
+geo.on('error', () => lapor(t('gps')));
+$('lokasi').onclick = () => {
+  map.easeTo({bearing:0, pitch:0});
+  if (!window.isSecureContext || !navigator.geolocation) return lapor(t('gps'));
+  lapor(t('wait'));
+  navigator.geolocation.getCurrentPosition(() => { lapor(''); if (!geo.trigger()) lapor(t('gps')); },
+    () => lapor(t('gps')), {enableHighAccuracy:true, timeout:15000});
+};
+
+const kategori = {"food": "\"amenity\"~\"^(restaurant|cafe|fast_food)$\"", "hotel": "\"tourism\"~\"^(hotel|guest_house|hostel)$\"", "fuel": "\"amenity\"=\"fuel\"", "health": "\"amenity\"~\"^(hospital|clinic|pharmacy)$\"", "worship": "\"amenity\"=\"place_of_worship\"", "atm": "\"amenity\"~\"^(atm|bank)$\"", "school": "\"amenity\"~\"^(school|university)$\"", "shop": "\"shop\"~\"^(mall|supermarket|convenience)$\""};
+let penanda = [], minta = 0;
+document.querySelectorAll('#chips button').forEach(btn => btn.onclick = async () => {
+  const no = ++minta;
+  penanda.forEach(m => m.remove()); penanda = [];
+  if (map.getZoom() < 13) return lapor(t('near'));
+  lapor(t('wait'));
+  const b = map.getBounds();
+  const q = `[out:json][timeout:20];nwr[${kategori[btn.dataset.k]}](${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()});out center 80;`;
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body:new URLSearchParams({data:q})});
+    const data = (await r.json()).elements;
+    if (no !== minta) return;
+    lapor(data.length ? '' : t('none'));
+    penanda = data.map(d => {
+      const lat = d.lat ?? d.center.lat, lon = d.lon ?? d.center.lon, info = d.tags || {};
+      const isi = document.createElement('div');
+      for (const teks of [info.name || t(btn.dataset.k), info['addr:street'], info.opening_hours, info.phone]) {
+        if (teks) isi.append(Object.assign(document.createElement('div'), {textContent:teks}));
+      }
+      isi.append(Object.assign(document.createElement('a'), {textContent:t('route'), target:'_blank', href:`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`}));
+      return new maplibregl.Marker({color:'#ea4335', scale:0.7}).setLngLat([lon,lat]).setPopup(new maplibregl.Popup().setDOMContent(isi)).addTo(map);
+    });
+  } catch { if (no === minta) lapor(t('fail')); }
+});
+
+function gibs(id, path, sumberMax, layerMax){
+  map.addSource(id, {type:'raster', tileSize:256, maxzoom:sumberMax, attribution:'NASA GIBS', tiles:['https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/' + path]});
+  map.addLayer({id, type:'raster', source:id, maxzoom:layerMax, paint:{'raster-opacity':['interpolate',['linear'],['zoom'],layerMax-2,1,layerMax,0]}}, map.getLayer('batas-negara') ? 'batas-negara' : 'nama');
+}
+map.on('load', () => {
+  gibs('bm', 'BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg', 8, 7);
+  map.setSky({'atmosphere-blend':['interpolate',['linear'],['zoom'],0,1,5,0.8,7,0]});
+});
+
+const langit = document.createElement('canvas');
+langit.width = langit.height = 600;
+const kuas = langit.getContext('2d');
+kuas.fillStyle = '#02040a'; kuas.fillRect(0,0,600,600);
+for (let i = 0; i < 500; i++) {
+  kuas.fillStyle = `rgba(255,255,255,${0.2 + Math.random()*0.8})`;
+  kuas.beginPath(); kuas.arc(Math.random()*600, Math.random()*600, Math.random() < 0.03 ? 1.4 : 0.6, 0, 7); kuas.fill();
+}
+$('map').style.background = `url(${langit.toDataURL()})`;
+
+let daftarRiwayat = [];
+try { daftarRiwayat = JSON.parse(localStorage.getItem('riwayat-globe')) || []; } catch {}
+const tulis = () => { try { localStorage.setItem('riwayat-globe', JSON.stringify(daftarRiwayat)); } catch {} };
+function simpan(judul, ket, titik){
+  buka(judul, ket, titik);
+  daftarRiwayat = [{judul, ket, titik}, ...daftarRiwayat.filter(r => r.judul !== judul || r.ket !== ket)].slice(0,15);
+  tulis();
+}
+function riwayat(){
+  if (!daftarRiwayat.length) return $('hasil').replaceChildren();
+  $('panel').hidden = true;
+  tampil([...daftarRiwayat.map(r => ['🕘 ' + r.judul, r.ket, () => {
+    $('q').value = r.judul; selesai(); simpan(r.judul, r.ket, r.titik); terbang(r.titik, 16);
+  }]), [t('clear'), '', () => { daftarRiwayat = []; tulis(); $('hasil').replaceChildren(); }]]);
+}
+$('q').onfocus = () => { if (!$('q').value.trim()) riwayat(); else $('q').select(); };
+map.on('click', () => $('hasil').replaceChildren());
+
+let pin, tujuan, nomorKartu = 0;
+const hapusRute = () => { if (map.getLayer('jalur')) { map.removeLayer('jalur'); map.removeSource('jalur'); } };
+async function buka(judul, ket, titik){
+  const no = ++nomorKartu, [lon,lat] = titik;
+  tujuan = {judul, titik};
+  hapusRute(); pin?.remove();
+  pin = new maplibregl.Marker({color:'#ea4335'}).setLngLat(titik).addTo(map);
+  $('nama').textContent = judul; $('alamat').textContent = ket; $('kartu').hidden = false;
+  $('tutup').setAttribute('aria-label', t('close'));
+  $('ulas').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(judul + ' ' + ket);
+  $('lama').href = `https://livingatlas.arcgis.com/wayback/#mapCenter=${lon}%2C${lat}%2C17`;
+  $('galeri').textContent = t('wait');
+  try {
+    const r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lon}&ggsradius=300&ggslimit=20&ggsnamespace=6&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&format=json&origin=*`);
+    const bersih = x => new DOMParser().parseFromString(x?.value || '', 'text/html').body.textContent.trim();
+    const foto = Object.values((await r.json()).query?.pages || {}).map(f => f.imageinfo?.[0]).filter(f => f?.thumburl)
+      .map(f => ({f, tahun:(bersih(f.extmetadata?.DateTimeOriginal).match(/(19|20)\d\d/) || [''])[0]}))
+      .sort((a,b) => b.tahun.localeCompare(a.tahun));
+    if (no !== nomorKartu) return;
+    if (!foto.length) { $('galeri').textContent = t('nophoto'); return; }
+    $('galeri').replaceChildren(...foto.map(({f,tahun}) => {
+      const fig = document.createElement('figure'), a = document.createElement('a'), img = document.createElement('img');
+      img.src = f.thumburl; img.alt = judul; img.loading = 'lazy'; a.href = f.descriptionurl; a.target = '_blank'; a.append(img);
+      const cap = document.createElement('figcaption');
+      cap.textContent = [tahun, bersih(f.extmetadata?.Artist).slice(0,40), bersih(f.extmetadata?.LicenseShortName)].filter(Boolean).join(', ');
+      fig.append(a, cap); return fig;
+    }));
+  } catch { if (no === nomorKartu) $('galeri').textContent = t('fail'); }
+}
+$('tutup').onclick = () => { nomorKartu++; $('kartu').hidden = true; pin?.remove(); hapusRute(); };
+$('bagi').onclick = async () => {
+  const url = `https://www.google.com/maps/search/?api=1&query=${tujuan.titik[1]},${tujuan.titik[0]}`;
+  try {
+    if (navigator.share) await navigator.share({title:tujuan.judul, url});
+    else { await navigator.clipboard.writeText(url); lapor('✓ ' + url); }
+  } catch {}
+};
+$('rute').onclick = () => {
+  const [lon,lat] = tujuan.titik, cadangan = () => {
+    lapor(t('gps'));
+    const a = Object.assign(document.createElement('a'), {textContent:' Google Maps ↗', target:'_blank', href:`https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`});
+    a.style.pointerEvents = 'auto'; $('status').append(a);
+  };
+  if (!window.isSecureContext || !navigator.geolocation) return cadangan();
+  lapor(t('wait'));
+  navigator.geolocation.getCurrentPosition(async ({coords}) => {
+    try {
+      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${coords.longitude},${coords.latitude};${lon},${lat}?overview=full&geometries=geojson`);
+      const jalur = (await r.json()).routes?.[0];
+      if (!jalur) return lapor(t('none'));
+      hapusRute();
+      map.addSource('jalur', {type:'geojson', data:jalur.geometry});
+      map.addLayer({id:'jalur', type:'line', source:'jalur', layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':'#2f7bff','line-width':5}});
+      const batas = jalur.geometry.coordinates.reduce((b,c) => b.extend(c), new maplibregl.LngLatBounds());
+      map.fitBounds(batas, {padding:{top:130, bottom:Math.round(innerHeight*0.55), left:30, right:30}});
+      lapor(`🚗 ${(jalur.distance/1000).toFixed(1)} km, ${Math.round(jalur.duration/60)} min`);
+    } catch { lapor(t('fail')); }
+  }, cadangan, {enableHighAccuracy:true, timeout:15000});
+};
+</script>
+</body>
+</html>
