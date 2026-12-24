@@ -6,6 +6,7 @@
 <title>Globe Satelit</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pmtiles@4.3.0/dist/pmtiles.js"></script>
 <style>
 :root{--kartu:#fff;--teks:#1f2328;--redup:#667085;--garis:#e6e8ec;--aksen:#0b6e69}
 :root[data-theme="dark"]{--kartu:#1c2024;--teks:#eef1f4;--redup:#a3acb8;--garis:#31373e;--aksen:#4fd1c5}
@@ -490,7 +491,7 @@ document.querySelectorAll('#chips button').forEach(btn => {
     filterKat = filterKat === btn.dataset.k ? null : btn.dataset.k;
     document.querySelectorAll('#chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === filterKat));
     map.setFilter('poi', filterKat ? ['all', ['has','name'], ['match', ekspresiKat, filterKat === 'public' ? ['public','health','school','worship','transport','fuel','atm'] : [filterKat], true, false]] : ['has','name']);
-    if (map.getZoom() < 14) map.easeTo({zoom:15});
+    if (filterKat) keAreaPengguna();
     fotoSekitar();
   };
 });
@@ -709,6 +710,69 @@ map.on('load', () => {
 map.on('idle', kumpulkan);
 map.on('click', 'titik-simpanan', e => map.easeTo({center:e.features[0].geometry.coordinates, zoom:Math.min(map.getZoom()+3, 15)}));
 document.querySelectorAll('#chips button').forEach(b => b.addEventListener('click', () => { b.blur(); kumpulkan(); }));
+
+// Jangan zoom ke tengah globe (sering laut/hutan): pakai lokasi pengguna, atau minta cari kota dulu
+function keAreaPengguna(){
+  const z = map.getZoom();
+  if (z >= 14) return;
+  if (z >= 11) return map.easeTo({zoom:14});
+  if (!window.isSecureContext || !navigator.geolocation) return lapor(t('near'));
+  lapor(t('wait'));
+  navigator.geolocation.getCurrentPosition(
+    ({coords}) => { lapor(''); if (filterKat) map.flyTo({center:[coords.longitude, coords.latitude], zoom:15}); },
+    () => lapor(t('near')), {timeout:10000, maximumAge:60000});
+}
+
+// Overture Maps: tempat tambahan saat tombol kategori aktif
+const kunciOverture = {
+  public:['hospital','clinic','school','government','police','library','post_office','worship','mosque','church','station','gas_station','bank'],
+  transport:['station','bus_','airport','terminal','parking','taxi','transport'],
+  food:['restaurant','cafe','coffee','food','bakery','eatery','diner','_bar'],
+  hotel:['hotel','lodging','guest_house','hostel','accommodation','resort','inn'],
+  fuel:['gas_station','fuel','petrol','charging'],
+  health:['hospital','clinic','pharmacy','health','doctor','dentist','medical'],
+  worship:['mosque','church','temple','worship','religious','synagogue'],
+  atm:['atm','bank','credit_union'],
+  school:['school','university','college','education','kindergarten'],
+  shop:['store','shop','market','mall','retail'],
+  park:['park','playground','garden'],
+  sights:['museum','attraction','monument','gallery','zoo','landmark','theater','theatre','cinema']
+};
+const teksKat = ['concat', ' ', ['to-string',['get','basic_category']], ' ', ['to-string',['get','taxonomy']], ' ', ['to-string',['get','categories']]];
+const namaOv = p => { try { return p['@name'] || JSON.parse(p.names).primary; } catch { return p['@name'] || ''; } };
+let overtureSiap;
+function pasangOverture(){
+  return overtureSiap ||= (async () => {
+    let rilis = '2026-12-16.0';
+    try { rilis = (await (await fetch('https://stac.overturemaps.org/catalog.json')).json()).latest || rilis; } catch {}
+    maplibregl.addProtocol('pmtiles', new pmtiles.Protocol().tile);
+    map.addSource('overture', {type:'vector', url:`pmtiles://https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/${rilis}/places.pmtiles`, attribution:'Overture Maps Foundation'});
+    const dasar = {source:'overture', 'source-layer':'place', minzoom:13};
+    map.addLayer({...dasar, id:'ov-titik', type:'circle', paint:{'circle-color':'#ff9f1c', 'circle-radius':6, 'circle-stroke-color':'#fff', 'circle-stroke-width':1.5}});
+    map.addLayer({...dasar, id:'ov-nama', type:'symbol', minzoom:15,
+      layout:{'text-field':['coalesce',['get','@name'],''], 'text-font':['Noto Sans Regular'], 'text-size':11, 'text-offset':[0,1], 'text-anchor':'top'},
+      paint:{'text-color':'#fff', 'text-halo-color':'#000', 'text-halo-width':1.4}});
+    map.on('click', 'ov-titik', e => {
+      const f = e.features[0].properties;
+      let alamat = '';
+      try { alamat = JSON.parse(f.addresses)[0].freeform || ''; } catch {}
+      buka(namaOv(f) || 'Overture', alamat || 'Overture Maps', e.features[0].geometry.coordinates.slice(0,2));
+    });
+  })();
+}
+async function saringOverture(){
+  if (!filterKat && !overtureSiap) return;
+  try {
+    await pasangOverture();
+    const kata = kunciOverture[filterKat] || [];
+    const saring = ['all', ['!=',['get','operating_status'],'permanently_closed'], ['any', false, ...kata.map(k => ['in', k, teksKat])]];
+    for (const id of ['ov-titik','ov-nama']) {
+      map.setFilter(id, saring);
+      map.setLayoutProperty(id, 'visibility', filterKat ? 'visible' : 'none');
+    }
+  } catch { overtureSiap = null; lapor(t('fail')); }
+}
+document.querySelectorAll('#chips button').forEach(b => b.addEventListener('click', saringOverture));
 </script>
 </body>
 </html>
