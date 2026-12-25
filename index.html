@@ -400,18 +400,10 @@ vec3 lapisBintang(vec3 a,float skala,float ambang,float jari){
   return mix(vec3(.72,.82,1.),vec3(1.,.86,.66),acak(i+31.9))*terang;
 }
 vec3 angkasa(vec3 a){
-  vec3 kutub=normalize(vec3(-.40,-.70,-.58)), inti=normalize(vec3(-.75,-.15,.64));
-  float lintang=dot(a,kutub);
-  float pita=exp(-pow(lintang/.19,2.)), halo=exp(-pow(lintang/.42,2.));
-  float n=derau(a*6.)*.5+derau(a*15.)*.25+derau(a*36.)*.15+derau(a*90.)*.1;
-  float debu=smoothstep(.45,.7,derau(a*11.+4.)*.6+derau(a*29.)*.4)*exp(-pow(lintang/.07,2.));
-  float pusatG=exp(-(1.-dot(a,inti))*7.);
-  vec3 awanG=mix(vec3(.34,.38,.56),vec3(.85,.66,.48),pusatG);
-  vec3 w=.95*awanG*pita*smoothstep(.25,.8,n)*(.6+.45*pusatG)*(1.-.75*debu)+vec3(.035,.04,.075)*halo;
-  w+=lapisBintang(a,120.,.88,.24)*.8;
-  w+=lapisBintang(a,60.,.93,.19);
-  w+=lapisBintang(a,24.,.965,.11)*1.4;
-  w+=lapisBintang(a,260.,.82,.36)*pita*(1.-.7*debu);
+  // hitam pekat, butiran bintang halus, hanya sedikit yang agak terang
+  vec3 w=lapisBintang(a,200.,.90,.23)*.5;
+  w+=lapisBintang(a,110.,.955,.16)*.7;
+  w+=lapisBintang(a,30.,.993,.07);
   return min(w,1.);
 }
 void main(){
