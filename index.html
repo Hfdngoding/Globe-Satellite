@@ -144,7 +144,7 @@ input:disabled{opacity:.4;cursor:default}
 </div>
 </div>
 <div id="kartu" hidden><button id="tutup">✕</button><h2 id="nama"></h2><p id="alamat"></p>
-<div class="aksi"><button id="rute" data-t="route"></button><button id="bagi" data-t="share"></button><a id="lama" target="_blank" data-t="old"></a></div>
+<div class="aksi"><button id="rute" data-t="route"></button><a id="jalan" target="_blank" rel="noopener" hidden>Street view</a><button id="bagi" data-t="share"></button><a id="lama" target="_blank" data-t="old"></a></div>
 <div id="foto-web"></div>
 <div id="galeri"></div></div>
 <button id="miring" aria-pressed="false" aria-label="3D">3D</button>
@@ -1021,6 +1021,7 @@ async function buka(judul, ket, titik){
   k.onclick = () => navigator.clipboard?.writeText(teks).then(() => { k.textContent = '✓ ' + teks; }).catch(() => {});
   $('foto-web').replaceChildren();
   $('lama').href = `https://livingatlas.arcgis.com/wayback/#mapCenter=${lon}%2C${lat}%2C17`;
+  tombolJalan(titik, no);
   $('galeri').textContent = t('wait');
   try {
     const r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lon}&ggsradius=300&ggslimit=50&ggsnamespace=6&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&format=json&origin=*`);
@@ -1047,7 +1048,7 @@ async function fotoPanoramax([lon,lat]){
   if (!r.ok) throw new Error(r.status);
   return ((await r.json()).features || []).map(f => {
     const kecil = f.assets?.thumb?.href || f.assets?.sd?.href;
-    return kecil && {kecil, tautan:f.assets.sd?.href || kecil,
+    return kecil && {kecil, tautan:f.assets.sd?.href || kecil, pandang: f.id && `https://api.panoramax.xyz/#focus=pic&pic=${encodeURIComponent(f.id)}`,
       ket:[tahunFoto(f.properties?.datetime), f.providers?.map(x => x.name).join(', ').slice(0,40), 'Panoramax', f.properties?.license].filter(Boolean).join(', ')};
   }).filter(Boolean);
 }
@@ -1059,6 +1060,17 @@ async function fotoMapillary([lon,lat]){
   return ((await r.json()).data || []).filter(f => f.thumb_1024_url).map(f => ({kecil:f.thumb_1024_url,
     tautan:`https://www.mapillary.com/app/?pKey=${encodeURIComponent(f.id)}`,
     ket:[tahunFoto(f.captured_at), f.creator?.username, 'Mapillary, CC BY-SA'].filter(Boolean).join(', ')}));
+}
+// Tombol Street view: hanya muncul bila ada foto jalan di dekat titik (Mapillary, lalu Panoramax)
+async function tombolJalan(titik, no){
+  const tombol = $('jalan'); tombol.hidden = true; tombol.removeAttribute('href');
+  for (const sumber of [fotoMapillary, fotoPanoramax]) {
+    let foto = [];
+    try { foto = await sumber(titik); } catch {}
+    if (no !== nomorKartu) return;
+    const tautan = foto[0] && (foto[0].pandang || (sumber === fotoMapillary && foto[0].tautan));
+    if (tautan) { tombol.href = tautan; tombol.hidden = false; return; }
+  }
 }
 async function fotoJalan(judul, titik, no){
   let gagal = false;
