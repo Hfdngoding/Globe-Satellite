@@ -383,6 +383,31 @@ float elev(vec3 n){
   float y=clamp(n.y,-.996,.996);
   return texture2D(tinggi,vec2(atan(n.x,n.z)/(2.*PI)+.5, .5-log((1.+y)/(1.-y))/(4.*PI))).r;
 }
+float acak(vec3 p){ p=fract(p*vec3(.1031,.1103,.0973)); p+=dot(p,p.yzx+33.33); return fract((p.x+p.y)*p.z); }
+float derau(vec3 p){
+  vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(acak(i),acak(i+vec3(1,0,0)),f.x),mix(acak(i+vec3(0,1,0)),acak(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(acak(i+vec3(0,0,1)),acak(i+vec3(1,0,1)),f.x),mix(acak(i+vec3(0,1,1)),acak(i+vec3(1,1,1)),f.x),f.y),f.z);
+}
+// satu lapis bintang: paling banyak satu titik per sel arah pandang
+vec3 lapisBintang(vec3 a,float skala,float ambang,float jari){
+  vec3 p=a*skala, i=floor(p);
+  float h=acak(i); if(h<ambang) return vec3(0.);
+  vec3 pos=i+.25+.5*vec3(acak(i+7.1),acak(i+13.7),acak(i+23.3));
+  float t=(h-ambang)/(1.-ambang);
+  float terang=smoothstep(jari,0.,length(p-pos))*(.25+.75*t*t);
+  return mix(vec3(.72,.82,1.),vec3(1.,.86,.66),acak(i+31.9))*terang;
+}
+vec3 angkasa(vec3 a){
+  float pita=exp(-pow(dot(a,normalize(vec3(.55,.72,.42)))/.2,2.));
+  float awanG=derau(a*7.)*.6+derau(a*19.)*.3+derau(a*47.)*.1;
+  vec3 w=vec3(.20,.18,.24)*pita*smoothstep(.3,.85,awanG);
+  w+=lapisBintang(a,90.,.93,.32)*.8;
+  w+=lapisBintang(a,45.,.965,.24);
+  w+=lapisBintang(a,18.,.985,.13)*1.3;
+  w+=lapisBintang(a,200.,.9,.45)*pita*.6;
+  return w;
+}
 void main(){
   vec2 q=gl_FragCoord.xy-layar*.5;
   float c=cos(bearing),s=sin(bearing); q=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);
@@ -403,7 +428,7 @@ void main(){
     w=mix(w,jingga*exp(-x*2.4)*1.2,senjaH*.9);
     w+=vec3(.28,.6,.3)*exp(-pow((x-.55)/.07,2.))*.45*(1.-smoothstep(-.2,.05,mu)); // airglow malam
     w=min(w*(1.-smoothstep(.85,1.2,x)),1.);
-    gl_FragColor=vec4(w,max(w.r,max(w.g,w.b))); return; }
+    float al=max(w.r,max(w.g,w.b)); gl_FragColor=vec4(w+angkasa(normalize(M*d))*(1.-al),1.); return; }
   vec3 titik=o+d*(-b-sqrt(h)), n=M*normalize(titik), v=M*(-d);
   float ndl=dot(n,matahari), hari=smoothstep(-.14,.32,ndl);
   vec3 asli=texture2D(siang,uv(n)).rgb;
