@@ -13,11 +13,36 @@ Globe Satellite lets you explore Earth from space down to street level. It offer
 
 ## Screenshots
 
-| ![Day and night on the realistic globe](01-day-night.jpg) | ![Cloud-covered Earth](02-clouds.jpg) |
+![Globe Satellite on desktop and mobile](showcase-desktop-mobile.jpg)
+
+### Day, night and horizon
+
+| Day | Night |
 |:--:|:--:|
-| Day meets night, with city lights and a layered horizon. | Earth wrapped in clouds, seen from afar. |
-| ![Dashed outline around the Giza pyramid complex](03-region-outline.jpg) | ![Settings menu](04-menu.jpg) |
+| ![Sunlit side of the globe](desktop-day.jpg) | ![City lights on the night side](desktop-night.jpg) |
+| Sunlight over Southeast Asia and Australia. | City lights after dark. |
+
+![Horizon glow and airglow](desktop-horizon.jpg)
+
+*Twilight on the horizon, with a green airglow over the night side.*
+
+### Places, boundaries and settings
+
+| ![Dashed outline around the Giza pyramid complex](03-region-outline.jpg) | ![Settings menu](desktop-menu.jpg) |
+|:--:|:--:|
 | Search a place and see its outline, here the Giza pyramid complex. | Switch between Realistic 3D Earth and Clean Blue Marble. |
+
+<!-- After uploading 05-stadium.jpg, move these lines out of this comment:
+![Satellite view of a stadium](05-stadium.jpg)
+
+*Street-level satellite view of a stadium.*
+-->
+
+### Mobile
+
+| Day | Night | Settings |
+|:--:|:--:|:--:|
+| ![Day view on mobile](mobile-day.jpg) | ![Night view on mobile](mobile-night.jpg) | ![Settings on mobile](mobile-menu.jpg) |
 
 ## Features
 
@@ -27,6 +52,7 @@ Globe Satellite lets you explore Earth from space down to street level. It offer
 - Satellite, default and terrain map types, with a manual 3D tilt button
 - Place cards with coordinates, directions, sharing and open photos
 - Optional location dot, shown only when you turn it on
+- Responsive layout for desktop and mobile
 - Interface in 10 languages, with short error messages in 20
 
 ## Usage
