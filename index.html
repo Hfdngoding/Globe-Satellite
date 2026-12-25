@@ -233,11 +233,12 @@ map.on('load', () => {
   map.addSource('adm', {type:'vector', url:'https://tiles.openfreemap.org/planet'});
   [[[2],4,'#fff',2], [[3,4],3,'#ffd166',1.4], [[5],7,'#ff8fab',1.2], [[6],9,'#7ee787',1], [[7,8],11,'#8fd3ff',0.8]].forEach(([lv,min,warna,lebar],i) =>
     map.addLayer({id:garis[i], type:'line', source:'adm', 'source-layer':'boundary', minzoom:min,
+      layout:{'line-join':'round', 'line-cap':'round'},
       filter:['all', ['match',['get','admin_level'],lv,true,false], ['!=',['get','maritime'],1]],
-      paint:{'line-color':'#fff','line-width':lebar,'line-dasharray':[3,2]}}, 'nama'));
-  map.addSource('pilih', {type:'geojson', data:{type:'FeatureCollection', features:[]}});
-  map.addLayer({id:'pilih-alas', type:'line', source:'pilih', paint:{'line-color':'#fff','line-width':4}});
-  map.addLayer({id:'pilih', type:'line', source:'pilih', paint:{'line-color':'#e53935','line-width':3,'line-dasharray':[1.5,1.2]}});
+      paint:{'line-color':'#fff','line-width':['interpolate',['linear'],['zoom'],min,lebar*.6,14,lebar,18,lebar*1.3]}}, 'nama'));
+  map.addSource('pilih', {type:'geojson', tolerance:0, maxzoom:18, data:{type:'FeatureCollection', features:[]}});
+  map.addLayer({id:'pilih-alas', type:'line', source:'pilih', layout:{'line-join':'round'}, paint:{'line-color':'#fff','line-width':3.5}});
+  map.addLayer({id:'pilih', type:'line', source:'pilih', layout:{'line-join':'round'}, paint:{'line-color':'#e53935','line-width':2}});
 });
 $('batas').onchange = e => garis.forEach(id => map.setLayoutProperty(id,'visibility', e.target.checked ? 'visible' : 'none'));
 
@@ -295,6 +296,7 @@ function pilih(d){
   map.getSource('pilih')?.setData(/Polygon/.test(d.geojson.type) ? d.geojson : {type:'FeatureCollection', features:[]});
   map.fitBounds([[w,s],[t,n]], {padding:40, maxZoom:17.5, duration:3000});
   selesai();
+  if (/Polygon/.test(d.geojson.type)) perincBatas(d.osm_type, d.osm_id, d.boundingbox);
 }
 
 $('cari').onsubmit = async e => {
@@ -352,10 +354,16 @@ try { if (localStorage.getItem('mode-bumi') === 'real') modeBumi = 'real'; } cat
 let gambar3D = () => {};
 const VS = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
 const FS = `precision highp float;
-uniform sampler2D siang,malam,awan;
+uniform sampler2D siang,malam,awan,tinggi;
+uniform float adaRelief;
 uniform vec2 layar; uniform float R,D,bearing; uniform vec2 pusat; uniform vec3 matahari;
 const float PI=3.14159265;
 vec2 uv(vec3 n){return vec2(atan(n.x,n.z)/(2.*PI)+.5, .5-asin(clamp(n.y,-1.,1.))/PI);}
+// tinggi permukaan 0..1 (0..8000 m), dari petak elevasi berproyeksi Mercator
+float elev(vec3 n){
+  float y=clamp(n.y,-.996,.996);
+  return texture2D(tinggi,vec2(atan(n.x,n.z)/(2.*PI)+.5, .5-log((1.+y)/(1.-y))/(4.*PI))).r;
+}
 void main(){
   vec2 q=gl_FragCoord.xy-layar*.5;
   float c=cos(bearing),s=sin(bearing); q=vec2(c*q.x+s*q.y,-s*q.x+c*q.y);
@@ -375,7 +383,25 @@ void main(){
   float aw=texture2D(awan,uv(n)).a;
   vec3 geser=matahari-n*ndl;
   float bayang=texture2D(awan,uv(normalize(n+geser*.008))).a;
-  vec3 w=dasar*(.08+1.05*max(ndl,0.))*(1.-.5*bayang*hari);
+  vec3 w=dasar*(.08+1.05*pow(max(ndl,0.),.68))*(1.-.5*bayang*hari);
+  if(adaRelief>.5 && ndl>-.1 && abs(n.y)<.99){
+    vec3 timur=normalize(cross(vec3(0.,1.,0.),n)), utara=cross(n,timur);
+    float e=.004, h0=elev(n);
+    float dx=elev(normalize(n+timur*e))-elev(normalize(n-timur*e));
+    float dy=elev(normalize(n+utara*e))-elev(normalize(n-utara*e));
+    vec3 miring=normalize(n-(timur*dx+utara*dy)*4.5);
+    // lereng menghadap matahari terang, lereng belakang gelap; paling terasa saat matahari rendah
+    float rendah=1.-smoothstep(.15,.75,ndl);
+    w*=clamp(1.+(dot(miring,matahari)-ndl)*(1.1+2.2*rendah),.3,1.9);
+    // bayangan jatuh: telusuri ke arah matahari, apakah ada puncak yang menghalangi
+    vec3 arah=normalize(matahari-n*ndl);
+    float naik=max(ndl,0.), tutup=0.;
+    for(int i=1;i<=10;i++){
+      float jarak=float(i)*.0035;
+      tutup=max(tutup, elev(normalize(n+arah*jarak))-h0-jarak*naik*9.);
+    }
+    w*=1.-.65*smoothstep(.004,.07,tutup);
+  }
   float kilau=max(dot(n,normalize(matahari+v)),0.);
   w+=vec3(1.,.88,.68)*(pow(kilau,180.)*.8+pow(kilau,22.)*.3)*laut*hari*(1.-aw);
   w=mix(w,vec3(.04+max(ndl,0.)),aw*.93);
@@ -388,6 +414,10 @@ void main(){
   vec3 gelap=asli*.004+lampu*(1.-aw*.7);
   w=mix(gelap,w,hari);
   float tepi=1.-max(dot(n,v),0.);
+  float pita=exp(-pow((ndl-.09)/.17,2.));
+  float tebal=pita*(.2+.55*pow(tepi,1.4));
+  vec3 warnaKabut=mix(vec3(.70,.36,.20),vec3(.46,.58,.78),smoothstep(-.02,.24,ndl))*smoothstep(-.16,.16,ndl);
+  w=mix(w,warnaKabut,tebal);
   w=mix(w,vec3(.35,.58,.95)*(.015+.985*hari),pow(tepi,3.)*.8);
   gl_FragColor=vec4(w,1.);
 }`;
@@ -418,8 +448,33 @@ function pasang3D(){
   const lebar = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 ? 8192 : 4096;
   const wms = (layer) => `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${lebar}&HEIGHT=${lebar/2}&FORMAT=image/jpeg`;
   let dimuat = false, siapGambar = 0;
+  // elevasi: 64 petak terrarium (zoom 3) dirangkai, lalu disimpan sebagai tekstur tinggi 2048x2048
+  const muatRelief = async () => {
+    try {
+      const kanvas = document.createElement('canvas'); kanvas.width = kanvas.height = 2048;
+      const x2 = kanvas.getContext('2d', {willReadFrequently:true});
+      await Promise.all(Array.from({length:64}, (_, i) => new Promise((ok, gagal) => {
+        const img = new Image(); img.crossOrigin = 'anonymous';
+        img.onload = () => { x2.drawImage(img, (i%8)*256, Math.floor(i/8)*256); ok(); };
+        img.onerror = gagal;
+        img.src = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/3/${i%8}/${Math.floor(i/8)}.png`;
+      })));
+      const p = x2.getImageData(0, 0, 2048, 2048).data, h = new Uint8Array(2048*2048);
+      for (let i = 0; i < h.length; i++) h[i] = Math.max(0, Math.min(8000, p[i*4]*256 + p[i*4+1] - 32768)) * 255/8000;
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 2048, 2048, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, h);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.uniform1i(U('tinggi'), 3); gl.uniform1f(U('adaRelief'), 1);
+      gambar3D();
+    } catch {} // tanpa data elevasi, globe tetap tampil tanpa relief
+  };
+  gl.uniform1i(U('tinggi'), 3);
   const muat = () => {
     dimuat = true; lapor(t('wait'));
+    muatRelief();
     [['siang', wms('BlueMarble_ShadedRelief_Bathymetry')], ['malam', wms('VIIRS_CityLights_2012')],
      ['awan', 'https://clouds.matteason.co.uk/images/4096x2048/clouds-alpha.png']].forEach(([nama, url], i) => {
       const img = new Image(); img.crossOrigin = 'anonymous';
@@ -1105,11 +1160,25 @@ async function tampilkanBatas(id){
     map.getSource('pilih')?.setData(d.geojson);
     const [s,n,w,t] = d.boundingbox.map(Number);
     map.fitBounds([[w,s],[t,n]], {padding:40, maxZoom:17, duration:2000});
+    perincBatas('relation', id, d.boundingbox);
   } catch {}
 }
 
 // Hapus garis batas, peniti, kartu, dan rute
 let nomorBatas = 0;
+// Tahap kedua: garis detail penuh. Makin luas wilayahnya, sedikit disederhanakan agar HP tidak macet.
+async function perincBatas(jenisOsm, id, kotak){
+  const huruf = {node:'N', way:'W', relation:'R'}[jenisOsm];
+  if (!huruf || !id) return;
+  const [s,n,w,t] = kotak.map(Number), luas = Math.max(n-s, t-w);
+  const ambang = luas < 3 ? 0 : luas < 12 ? 0.00005 : 0.0005; // derajat
+  const no = ++nomorBatas;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/lookup?format=jsonv2&polygon_geojson=1&polygon_threshold=${ambang}&osm_ids=${huruf}${id}`);
+    const g = (await r.json())[0]?.geojson;
+    if (no === nomorBatas && g && /Polygon/.test(g.type)) map.getSource('pilih')?.setData(g);
+  } catch {} // garis tahap pertama tetap tampil
+}
 function hapusPilihan(){
   nomorBatas++; nomorKartu++;
   map.getSource('pilih')?.setData({type:'FeatureCollection', features:[]});
