@@ -144,7 +144,7 @@ input:disabled{opacity:.4;cursor:default}
 </div>
 </div>
 <div id="kartu" hidden><button id="tutup">✕</button><h2 id="nama"></h2><p id="alamat"></p>
-<div class="aksi"><button id="rute" data-t="route"></button><button id="bagi" data-t="share"></button><a id="ulas" target="_blank" data-t="reviews"></a><a id="lama" target="_blank" data-t="old"></a></div>
+<div class="aksi"><button id="rute" data-t="route"></button><button id="bagi" data-t="share"></button><a id="lama" target="_blank" data-t="old"></a></div>
 <div id="foto-web"></div>
 <div id="galeri"></div></div>
 <button id="miring" aria-pressed="false" aria-label="3D">3D</button>
@@ -1019,7 +1019,6 @@ async function buka(judul, ket, titik){
   const teks = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   k.textContent = '📋 ' + teks;
   k.onclick = () => navigator.clipboard?.writeText(teks).then(() => { k.textContent = '✓ ' + teks; }).catch(() => {});
-  $('ulas').href = `https://www.google.com/maps/search/${encodeURIComponent(judul)}/@${lat},${lon},18z`;
   $('foto-web').replaceChildren();
   $('lama').href = `https://livingatlas.arcgis.com/wayback/#mapCenter=${lon}%2C${lat}%2C17`;
   $('galeri').textContent = t('wait');
