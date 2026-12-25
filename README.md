@@ -47,9 +47,9 @@ Globe Satellite lets you explore Earth from space down to street level. It offer
 
 - Realistic 3D Earth or clean Blue Marble view
 - Day/night terminator, city lights, clouds, horizon glow and starfield
-- Place search with suggestions, history and region outlines
+- Place search with suggestions, history, country borders and region outlines
 - Satellite, default and terrain map types, with a manual 3D tilt button
-- Place cards with coordinates, directions, sharing and open photos
+- Place cards with coordinates, directions, sharing and a photo gallery from Wikimedia Commons, venue websites, Panoramax and Mapillary
 - Optional location dot, shown only when you turn it on
 - Responsive layout for desktop and mobile
 - Interface in 10 languages, with short error messages in 20
@@ -64,8 +64,8 @@ Open the live demo in a modern browser with an internet connection. To self-host
 - NASA GIBS / Worldview: Blue Marble, city lights, VIIRS, Landsat (HLS)
 - Cloud maps by matteason/live-cloud-maps, from EUMETSAT data
 - OpenStreetMap contributors, via OpenFreeMap, Nominatim, Photon and Overpass
-- Overture Maps Foundation (places)
-- OSRM (routing), Wikimedia Commons, Panoramax and Mapillary (photos)
+- Overture Maps Foundation (places; place records can link to venue websites)
+- OSRM (routing), Wikipedia/Wikimedia Commons, venue website previews, Panoramax and Mapillary (photos)
 - Terrain Tiles (AWS), MapLibre GL JS, PMTiles
 
 ## Limitations

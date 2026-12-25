@@ -144,8 +144,7 @@ input:disabled{opacity:.4;cursor:default}
 </div>
 </div>
 <div id="kartu" hidden><button id="tutup">✕</button><h2 id="nama"></h2><p id="alamat"></p>
-<div class="aksi"><button id="rute" data-t="route"></button><a id="jalan" target="_blank" rel="noopener" hidden>Street view</a><button id="bagi" data-t="share"></button><a id="lama" target="_blank" data-t="old"></a></div>
-<div id="foto-web"></div>
+<div class="aksi"><button id="rute" data-t="route"></button><a id="jalan" target="_blank" rel="noopener" hidden>Street view</a><button id="bagi" data-t="share"></button></div>
 <div id="galeri"></div></div>
 <button id="miring" aria-pressed="false" aria-label="3D">3D</button>
 <div id="hasil"></div>
@@ -261,7 +260,7 @@ map.on('load', () => {
     map.addLayer({id:garis[i], type:'line', source:'adm', 'source-layer':'boundary', minzoom:min,
       layout:{'line-join':'round', 'line-cap':'round'},
       filter:['all', ['match',['get','admin_level'],lv,true,false], ['!=',['get','maritime'],1]],
-      paint:{'line-color':'#fff','line-width':['interpolate',['linear'],['zoom'],min,lebar*.6,14,lebar,18,lebar*1.3]}}, 'nama'));
+      paint:{'line-color':'#fff','line-width':['interpolate',['linear'],['zoom'],min,lebar*.6,14,lebar,18,lebar*1.3]}}));
   map.addSource('pilih', {type:'geojson', tolerance:0, maxzoom:18, data:{type:'FeatureCollection', features:[]}});
   map.addLayer({id:'pilih-alas', type:'line', source:'pilih', layout:{'line-join':'round'}, paint:{'line-color':'#fff','line-width':3.5}});
   map.addLayer({id:'pilih', type:'line', source:'pilih', layout:{'line-join':'round'}, paint:{'line-color':'#e53935','line-width':2}});
@@ -859,27 +858,22 @@ const fotoKhusus = [];
 const alamatWeb = x => { try { const u = new URL(/^https?:\/\//i.test(x) ? x : 'https://' + x); return u.hostname.includes('.') ? u.href : null; } catch { return null; } };
 
 function tambahFoto(url, tautan, keterangan, nama, titik, no){
-  const img = new Image();
-  img.onload = () => {
-    fotoKhusus.push({nama, titik, url});
-    penitiGambar.forEach(m => m.remove()); penitiGambar.clear(); perbaruiPeniti(); // peniti ikut memakai foto ini
-    if (no !== nomorKartu) return;
-    const fig = document.createElement('figure'), a = Object.assign(document.createElement('a'), {href:tautan, target:'_blank', rel:'noopener'});
-    a.append(img); fig.append(a, Object.assign(document.createElement('figcaption'), {textContent:keterangan}));
-    $('foto-web').append(fig);
-  };
-  img.alt = nama; img.src = url;
+  fotoKhusus.push({nama, titik, url});
+  penitiGambar.forEach(m => m.remove()); penitiGambar.clear(); perbaruiPeniti();
+  tambahFotoKartu({kecil:url, tautan, ket:keterangan}, nama, no);
 }
 
 async function fotoTempat(info, nama, titik, no){
-  const web = info.website || info['contact:website'], situs = web && alamatWeb(web.split(';')[0].trim());
+  const kandidatWeb = info.website || info['contact:website'] || info.websites;
+  const web = Array.isArray(kandidatWeb) ? kandidatWeb[0] : kandidatWeb;
+  const situs = web && alamatWeb((typeof web === 'string' ? web : web.url || web.value || '').split(';')[0].trim());
   if (situs) {
     const a = Object.assign(document.createElement('a'), {textContent:new URL(situs).hostname, href:situs, target:'_blank', rel:'noopener'});
     $('alamat').append(' · ', a);
   }
   const berkas = info.wikimedia_commons?.startsWith('File:') && info.wikimedia_commons.slice(5);
   if (berkas) tambahFoto(`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(berkas)}?width=480`, `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(berkas)}`, 'Wikimedia Commons', nama, titik, no);
-  const foto = info.image && /^https:\/\//i.test(info.image) && info.image;
+  const foto = typeof info.image === 'string' && /^https:\/\//i.test(info.image) && info.image;
   if (foto) tambahFoto(foto, foto, new URL(foto).hostname, nama, titik, no);
   if (!situs) return;
   try {
@@ -1007,10 +1001,27 @@ function riwayat(){
 $('q').onfocus = () => { if (!$('q').value.trim()) riwayat(); else $('q').select(); };
 map.on('click', () => $('hasil').replaceChildren());
 
-let pin, tujuan, nomorKartu = 0;
+let pin, tujuan, nomorKartu = 0, fotoKartu = new Set();
+function tambahFotoKartu(foto, nama, no){
+  const url = foto.kecil || foto.url;
+  if (!url || no !== nomorKartu || fotoKartu.has(url)) return;
+  fotoKartu.add(url);
+  const fig = document.createElement('figure'), a = document.createElement('a'), img = document.createElement('img');
+  a.href = foto.tautan || url; a.target = '_blank'; a.rel = 'noopener';
+  img.src = url; img.alt = nama; img.loading = 'lazy';
+  img.onerror = () => {
+    fig.remove();
+    if (!$('galeri').querySelector('img')) $('galeri').textContent = t('nophoto');
+  };
+  a.append(img);
+  fig.append(a, Object.assign(document.createElement('figcaption'), {textContent:foto.ket || ''}));
+  if ($('galeri').textContent === t('wait') || $('galeri').textContent === t('nophoto')) $('galeri').replaceChildren();
+  $('galeri').append(fig);
+}
 const hapusRute = () => { if (map.getLayer('jalur')) { map.removeLayer('jalur'); map.removeSource('jalur'); } };
-async function buka(judul, ket, titik){
+async function buka(judul, ket, titik, info){
   const no = ++nomorKartu, [lon,lat] = titik;
+  fotoKartu = new Set();
   tujuan = {judul, titik};
   hapusRute(); pin?.remove();
   pin = new maplibregl.Marker({opacityWhenCovered:'0', color:'#ea4335'}).setLngLat(titik).addTo(map);
@@ -1022,28 +1033,31 @@ async function buka(judul, ket, titik){
   const teks = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   k.textContent = '📋 ' + teks;
   k.onclick = () => navigator.clipboard?.writeText(teks).then(() => { k.textContent = '✓ ' + teks; }).catch(() => {});
-  $('foto-web').replaceChildren();
-  $('lama').href = `https://livingatlas.arcgis.com/wayback/#mapCenter=${lon}%2C${lat}%2C17`;
   tombolJalan(titik, no);
   $('galeri').textContent = t('wait');
-  try {
-    const r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lon}&ggsradius=300&ggslimit=50&ggsnamespace=6&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&format=json&origin=*`);
-    const bersih = x => new DOMParser().parseFromString(x?.value || '', 'text/html').body.textContent.trim();
-    const foto = Object.values((await r.json()).query?.pages || {}).map(f => f.imageinfo?.[0]).filter(f => f?.thumburl)
-      .map(f => ({f, tahun:(bersih(f.extmetadata?.DateTimeOriginal).match(/(19|20)\d\d/) || [''])[0]}))
-      .sort((a,b) => b.tahun.localeCompare(a.tahun));
-    if (no !== nomorKartu) return;
-    if (!foto.length) return fotoJalan(judul, titik, no);
-    $('galeri').replaceChildren(...foto.map(({f,tahun}) => {
-      const fig = document.createElement('figure'), a = document.createElement('a'), img = document.createElement('img');
-      img.src = f.thumburl; img.alt = judul; img.loading = 'lazy'; a.href = f.descriptionurl; a.target = '_blank'; a.append(img);
-      const cap = document.createElement('figcaption');
-      cap.textContent = [tahun, bersih(f.extmetadata?.Artist).slice(0,40), bersih(f.extmetadata?.LicenseShortName)].filter(Boolean).join(', ');
-      fig.append(a, cap); return fig;
-    }));
-  } catch { if (no === nomorKartu) return fotoJalan(judul, titik, no); }
+  if (info) fotoTempat(info, judul, titik, no);
+  const hasil = await Promise.allSettled([fotoCommons(titik, judul), fotoWikipedia(judul, titik)]);
+  if (no !== nomorKartu) return;
+  hasil.flatMap(r => r.status === 'fulfilled' ? r.value : []).forEach(f => tambahFotoKartu(f, judul, no));
 }
-// Cadangan bila Commons kosong: foto jalan di sekitar titik (Panoramax, lalu Mapillary)
+async function fotoCommons([lon,lat], nama){
+  const r = await fetch(`https://commons.wikimedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lon}&ggsradius=1000&ggslimit=50&ggsnamespace=6&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=320&format=json&origin=*`);
+  if (!r.ok) throw new Error(`Wikimedia Commons: ${r.status}`);
+  const bersih = x => new DOMParser().parseFromString(x?.value || '', 'text/html').body.textContent.trim();
+  return Object.values((await r.json()).query?.pages || {}).flatMap(page => (page.imageinfo || []).filter(f => f.thumburl)
+    .map(f => ({judul:page.title, kecil:f.thumburl, tautan:f.descriptionurl,
+      ket:[(bersih(f.extmetadata?.DateTimeOriginal).match(/(19|20)\d\d/) || [''])[0],
+        bersih(f.extmetadata?.Artist).slice(0,40), bersih(f.extmetadata?.LicenseShortName), 'Wikimedia Commons'].filter(Boolean).join(', ')})))
+    .sort((a,b) => Number(memuat(nama, b.judul)) - Number(memuat(nama, a.judul)));
+}
+async function fotoWikipedia(nama, [lon,lat]){
+  for (const bahasa of new Set([bhs, 'en', 'id'])) {
+    const halaman = await ambil(`https://${bahasa}.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${lat}%7C${lon}&ggsradius=1000&ggslimit=50&prop=pageimages&piprop=thumbnail&pithumbsize=320&format=json&origin=*`);
+    const artikel = halaman.find(h => h.thumbnail && memuat(nama, h.title));
+    if (artikel) return [{kecil:artikel.thumbnail.source, tautan:`https://${bahasa}.wikipedia.org/?curid=${artikel.pageid}`, ket:'Wikipedia'}];
+  }
+  return [];
+}
 const TOKEN_MAPILLARY = 'MLY|29416861931346089|88b8937ccff1208c7c95a5d999e1e978'; // isi dengan token klien "MLY|...", JANGAN client secret
 const tahunFoto = w => { const d = new Date(w); return w && !isNaN(d) ? String(d.getFullYear()) : ''; };
 async function fotoPanoramax([lon,lat], batas = 12){
@@ -1073,34 +1087,19 @@ async function tombolJalan(titik, no){
     tombol.href = tautan; tombol.textContent = f.pano ? '360° view' : 'Street photos'; tombol.hidden = false;
     return true;
   };
-  let cadangan; // foto biasa dipakai hanya bila tidak ada 360 di kedua sumber
+  let cadangan, panorama;
   for (const sumber of [fotoMapillary, fotoPanoramax]) {
     let foto = [];
-    try { foto = await sumber(titik, 50); } catch {}
+    try { foto = await sumber(titik, 30); } catch {}
     if (no !== nomorKartu) return;
+    foto.forEach(f => tambahFotoKartu(f, $('nama').textContent, no));
     const pano = foto.find(f => f.pano);
-    if (pano && pakai(pano, sumber)) return;
+    if (pano) panorama ||= [pano, sumber];
     if (foto[0]) cadangan ||= [foto[0], sumber];
   }
-  if (cadangan) pakai(...cadangan);
-}
-async function fotoJalan(judul, titik, no){
-  let gagal = false;
-  for (const sumber of [fotoPanoramax, fotoMapillary]) {
-    let foto = [];
-    try { foto = await sumber(titik); } catch { gagal = true; }
-    if (no !== nomorKartu) return;
-    if (!foto.length) continue;
-    const judulKecil = Object.assign(document.createElement('p'), {textContent: $('bahasa').value === 'id' ? 'Foto jalan di sekitar titik ini' : 'Street photos near this point'});
-    judulKecil.style.gridColumn = '1/-1';
-    $('galeri').replaceChildren(judulKecil, ...foto.map(f => {
-      const fig = document.createElement('figure'), a = document.createElement('a'), img = document.createElement('img'), cap = document.createElement('figcaption');
-      img.src = f.kecil; img.alt = judul; img.loading = 'lazy'; a.href = f.tautan; a.target = '_blank'; a.rel = 'noopener'; a.append(img);
-      cap.textContent = f.ket; fig.append(a, cap); return fig;
-    }));
-    return;
-  }
-  $('galeri').textContent = t(gagal ? 'fail' : 'nophoto');
+  if (panorama) pakai(...panorama);
+  else if (cadangan) pakai(...cadangan);
+  if (!$('galeri').querySelector('img')) $('galeri').textContent = t('nophoto');
 }
 $('tutup').onclick = () => { nomorKartu++; $('kartu').hidden = true; pin?.remove(); hapusRute(); };
 $('bagi').onclick = async () => {
@@ -1227,7 +1226,14 @@ function pasangOverture(){
       const f = e.features[0].properties;
       let alamat = '';
       try { alamat = JSON.parse(f.addresses)[0].freeform || ''; } catch {}
-      buka(namaOv(f) || 'Overture', alamat || 'Overture Maps', e.features[0].geometry.coordinates.slice(0,2));
+      const decode = value => {
+        if (typeof value !== 'string' || !/^[\[{]/.test(value.trim())) return value;
+        try { return JSON.parse(value); } catch { return value; }
+      };
+      const websites = decode(f.websites || f['@websites']);
+      const images = decode(f.images || f.photos || f.image);
+      const image = typeof images === 'string' ? images : Array.isArray(images) ? typeof images[0] === 'string' ? images[0] : images[0]?.url || images[0]?.href : images?.url || images?.href;
+      buka(namaOv(f) || 'Overture', alamat || 'Overture Maps', e.features[0].geometry.coordinates.slice(0,2), {websites, image});
     });
   })();
 }
