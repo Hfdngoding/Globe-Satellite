@@ -26,17 +26,19 @@ Globe Satellite lets you explore Earth from space down to street level. It offer
 
 *Twilight on the horizon, with a green airglow over the night side.*
 
-### Places, boundaries and settings
+### Places
 
-| ![Dashed outline around the Giza pyramid complex](03-region-outline.jpg) | ![Settings menu](desktop-menu.jpg) |
-|:--:|:--:|
-| Search a place and see its outline, here the Giza pyramid complex. | Switch between Realistic 3D Earth and Clean Blue Marble. |
+<p align="center">
+  <img src="places-gbk.jpg" alt="Gelora Bung Karno Main Stadium in satellite view, with its place card" width="360">
+</p>
 
-<!-- After uploading 05-stadium.jpg, move these lines out of this comment:
-![Satellite view of a stadium](05-stadium.jpg)
+*Search a place to see it from above, with nearby pins and a place card. Shown: Gelora Bung Karno Main Stadium, Jakarta.*
 
-*Street-level satellite view of a stadium.*
--->
+### Settings
+
+![Settings menu](desktop-menu.jpg)
+
+*Switch between Realistic 3D Earth and Clean Blue Marble.*
 
 ### Mobile
 
