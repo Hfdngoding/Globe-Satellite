@@ -68,7 +68,7 @@ Open the live demo in a modern browser with an internet connection. To self-host
 - Cloud maps by matteason/live-cloud-maps, from EUMETSAT data
 - OpenStreetMap contributors, via OpenFreeMap, Nominatim, Photon and Overpass
 - Overture Maps Foundation (places)
-- OSRM (routing), Wikimedia Commons (photos)
+- OSRM (routing), Wikimedia Commons, Panoramax and Mapillary (photos)
 - Terrain Tiles (AWS), MapLibre GL JS, PMTiles
 
 ## Limitations

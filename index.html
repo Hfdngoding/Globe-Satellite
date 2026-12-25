@@ -1030,7 +1030,7 @@ async function buka(judul, ket, titik){
       .map(f => ({f, tahun:(bersih(f.extmetadata?.DateTimeOriginal).match(/(19|20)\d\d/) || [''])[0]}))
       .sort((a,b) => b.tahun.localeCompare(a.tahun));
     if (no !== nomorKartu) return;
-    if (!foto.length) { $('galeri').textContent = t('nophoto'); return; }
+    if (!foto.length) return fotoJalan(judul, titik, no);
     $('galeri').replaceChildren(...foto.map(({f,tahun}) => {
       const fig = document.createElement('figure'), a = document.createElement('a'), img = document.createElement('img');
       img.src = f.thumburl; img.alt = judul; img.loading = 'lazy'; a.href = f.descriptionurl; a.target = '_blank'; a.append(img);
@@ -1038,7 +1038,46 @@ async function buka(judul, ket, titik){
       cap.textContent = [tahun, bersih(f.extmetadata?.Artist).slice(0,40), bersih(f.extmetadata?.LicenseShortName)].filter(Boolean).join(', ');
       fig.append(a, cap); return fig;
     }));
-  } catch { if (no === nomorKartu) $('galeri').textContent = t('fail'); }
+  } catch { if (no === nomorKartu) return fotoJalan(judul, titik, no); }
+}
+// Cadangan bila Commons kosong: foto jalan di sekitar titik (Panoramax, lalu Mapillary)
+const TOKEN_MAPILLARY = 'MLY|29416861931346089|88b8937ccff1208c7c95a5d999e1e978'; // isi dengan token klien "MLY|...", JANGAN client secret
+const tahunFoto = w => { const d = new Date(w); return w && !isNaN(d) ? String(d.getFullYear()) : ''; };
+async function fotoPanoramax([lon,lat]){
+  const r = await fetch(`https://api.panoramax.xyz/api/search?place_position=${lon},${lat}&place_distance=0-200&limit=12`, {signal:AbortSignal.timeout(10000)});
+  if (!r.ok) throw new Error(r.status);
+  return ((await r.json()).features || []).map(f => {
+    const kecil = f.assets?.thumb?.href || f.assets?.sd?.href;
+    return kecil && {kecil, tautan:f.assets.sd?.href || kecil,
+      ket:[tahunFoto(f.properties?.datetime), f.providers?.map(x => x.name).join(', ').slice(0,40), 'Panoramax', f.properties?.license].filter(Boolean).join(', ')};
+  }).filter(Boolean);
+}
+async function fotoMapillary([lon,lat]){
+  if (!TOKEN_MAPILLARY) return [];
+  const d = .0015, kotak = [lon-d, lat-d, lon+d, lat+d].map(x => x.toFixed(6)).join(',');
+  const r = await fetch(`https://graph.mapillary.com/images?access_token=${encodeURIComponent(TOKEN_MAPILLARY)}&fields=id,thumb_1024_url,captured_at,creator&bbox=${kotak}&limit=12`, {signal:AbortSignal.timeout(20000)});
+  if (!r.ok) throw new Error(r.status);
+  return ((await r.json()).data || []).filter(f => f.thumb_1024_url).map(f => ({kecil:f.thumb_1024_url,
+    tautan:`https://www.mapillary.com/app/?pKey=${encodeURIComponent(f.id)}`,
+    ket:[tahunFoto(f.captured_at), f.creator?.username, 'Mapillary, CC BY-SA'].filter(Boolean).join(', ')}));
+}
+async function fotoJalan(judul, titik, no){
+  let gagal = false;
+  for (const sumber of [fotoPanoramax, fotoMapillary]) {
+    let foto = [];
+    try { foto = await sumber(titik); } catch { gagal = true; }
+    if (no !== nomorKartu) return;
+    if (!foto.length) continue;
+    const judulKecil = Object.assign(document.createElement('p'), {textContent: $('bahasa').value === 'id' ? 'Foto jalan di sekitar titik ini' : 'Street photos near this point'});
+    judulKecil.style.gridColumn = '1/-1';
+    $('galeri').replaceChildren(judulKecil, ...foto.map(f => {
+      const fig = document.createElement('figure'), a = document.createElement('a'), img = document.createElement('img'), cap = document.createElement('figcaption');
+      img.src = f.kecil; img.alt = judul; img.loading = 'lazy'; a.href = f.tautan; a.target = '_blank'; a.rel = 'noopener'; a.append(img);
+      cap.textContent = f.ket; fig.append(a, cap); return fig;
+    }));
+    return;
+  }
+  $('galeri').textContent = t(gagal ? 'fail' : 'nophoto');
 }
 $('tutup').onclick = () => { nomorKartu++; $('kartu').hidden = true; pin?.remove(); hapusRute(); };
 $('bagi').onclick = async () => {
@@ -1284,6 +1323,71 @@ $('miring').onclick = () => {
   map.easeTo({pitch:60, duration:900});
 };
 pasang3D(); // langsung, tanpa menunggu seluruh peta selesai dimuat
+</script>
+<style>
+/* panel tempat: bisa ditarik (ringkas, sedang, penuh) */
+#kartu{padding-top:0;overscroll-behavior:contain;transition:height .22s ease}
+#kartu.ditarik{transition:none}
+#kepala{position:sticky;top:0;z-index:2;background:var(--kartu);margin:0 -16px 6px;padding:0 16px 6px;touch-action:none;cursor:grab}
+#gagang{display:block;margin:0 auto;width:64px;height:28px;padding:0;color:var(--aksen)}
+#gagang svg{transition:transform .2s}
+#kartu[data-ukuran=penuh] #gagang svg{transform:rotate(180deg)}
+#kepala h2{padding-right:84px}
+#kepala #tutup,#tema-cepat{position:absolute;top:28px;width:36px;height:36px;border-radius:12px;background:var(--isi);padding:0}
+#kepala #tutup{right:12px}
+#tema-cepat{right:56px}
+#kartu[data-ukuran=ringkas]{overflow:hidden}
+@media (max-width:600px){body:has(#kartu[data-ukuran=ringkas]:not([hidden])) #lokasi{bottom:102px}body:has(#kartu[data-ukuran=ringkas]:not([hidden])) #lapis{bottom:166px}body:has(#kartu[data-ukuran=ringkas]:not([hidden])) #miring{bottom:230px}}
+@media (prefers-reduced-motion:reduce){#kartu{transition:none}}
+</style>
+<script>
+(() => {
+  const k = document.getElementById('kartu'), x = document.getElementById('tutup'), nama = document.getElementById('nama');
+  const kepala = document.createElement('div'); kepala.id = 'kepala';
+  const gagang = document.createElement('button'); gagang.id = 'gagang'; gagang.type = 'button';
+  gagang.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-6 7 6"/></svg>';
+  const tema = document.createElement('button'); tema.id = 'tema-cepat'; tema.type = 'button'; tema.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg>';
+  k.prepend(kepala); kepala.append(gagang, tema, x, nama);
+  tema.onclick = () => document.getElementById('tema').click();
+
+  const urutan = ['ringkas','sedang','penuh'];
+  const tinggi = u => u === 'ringkas' ? kepala.offsetHeight
+    : Math.round(innerHeight * (u === 'sedang' ? .45 : .8));
+  function atur(u){
+    k.dataset.ukuran = u; k.style.maxHeight = 'none'; k.style.height = tinggi(u) + 'px';
+    if (u === 'ringkas') k.scrollTop = 0;
+    const id = document.getElementById('bahasa').value === 'id';
+    gagang.setAttribute('aria-label', id ? 'Buka atau tutup panel' : 'Expand or collapse panel');
+    gagang.setAttribute('aria-expanded', u !== 'ringkas');
+    tema.setAttribute('aria-label', id ? 'Mode gelap atau terang' : 'Dark or light mode');
+  }
+  let mulaiY = null, mulaiT = 0, geser = false;
+  kepala.addEventListener('pointerdown', e => {
+    if (e.target.closest('#tutup,#tema-cepat')) return;
+    mulaiY = e.clientY; mulaiT = k.offsetHeight; geser = false;
+  });
+  addEventListener('pointermove', e => {
+    if (mulaiY === null) return;
+    const d = mulaiY - e.clientY;
+    if (Math.abs(d) > 6) geser = true;
+    if (geser) { k.classList.add('ditarik'); k.style.height = Math.max(tinggi('ringkas'), Math.min(tinggi('penuh'), mulaiT + d)) + 'px'; }
+  });
+  const lepas = () => {
+    if (mulaiY === null) return;
+    mulaiY = null; k.classList.remove('ditarik');
+    if (!geser) return;
+    const h = k.offsetHeight;
+    atur(urutan.reduce((a, b) => Math.abs(tinggi(b) - h) < Math.abs(tinggi(a) - h) ? b : a));
+  };
+  addEventListener('pointerup', lepas); addEventListener('pointercancel', lepas);
+  // ketuk panah: sedang -> penuh -> ringkas -> sedang
+  gagang.onclick = () => { if (!geser) atur(urutan[(urutan.indexOf(k.dataset.ukuran) + 1) % 3]); geser = false; };
+  // setiap tempat baru dibuka pada ukuran sedang
+  const baru = () => { if (!k.hidden) { atur('sedang'); k.scrollTop = 0; } };
+  new MutationObserver(baru).observe(k, {attributes:true, attributeFilter:['hidden']});
+  new MutationObserver(baru).observe(nama, {childList:true});
+  addEventListener('resize', () => { if (!k.hidden) atur(k.dataset.ukuran); });
+})();
 </script>
 </body>
 </html>
