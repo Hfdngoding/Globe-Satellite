@@ -837,20 +837,26 @@ $('label').addEventListener('change', warnaiPeta);
 
 // Ketuk tempat untuk melihat kartu, rute, foto, dan detail
 const katDari = p => Object.keys(KAT).find(k => KAT[k][2].includes(p.subclass)) || Object.keys(KAT).find(k => KAT[k][2].includes(p.class)) || 'other';
+async function cariInfoOSM(nama, titik){
+  const q = `[out:json][timeout:10];nwr(around:60,${titik[1]},${titik[0]})["name"=${JSON.stringify(nama)}];out tags;`;
+  const r = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body:new URLSearchParams({data:q})});
+  if (!r.ok) throw new Error(`Overpass: ${r.status}`);
+  const tags = ((await r.json()).elements || []).map(x => x.tags).filter(Boolean);
+  const nilaiFoto = x => Number(Boolean(x.website || x['contact:website'])) * 2 + Number(Boolean(x.image || x.wikimedia_commons));
+  return tags.sort((a,b) => nilaiFoto(b) - nilaiFoto(a))[0] || null;
+}
 async function bukaTempat(p, titik){
   const kat = katDari(p);
   const nama = p['name:latin'] || p.name;
-  buka(nama, t(kat), titik);
+  buka(nama, t(kat), titik, null, false);
   const no = nomorKartu;
   try {
-    const q = `[out:json][timeout:10];nwr(around:60,${titik[1]},${titik[0]})["name"=${JSON.stringify(p.name)}];out tags 1;`;
-    const r = await fetch('https://overpass-api.de/api/interpreter', {method:'POST', body:new URLSearchParams({data:q})});
-    const info = (await r.json()).elements[0]?.tags;
+    const info = await cariInfoOSM(p.name, titik);
     if (!info || no !== nomorKartu) return;
     const jalan = [info['addr:street'], info['addr:housenumber']].filter(Boolean).join(' ');
     $('alamat').textContent = [t(kat), jalan, info.opening_hours, info.phone || info['contact:phone']].filter(Boolean).join(' · ');
     fotoTempat(info, nama, titik, no);
-  } catch {} // detail tambahan bersifat opsional
+  } catch (error) { console.warn('Place details lookup failed', error); }
 }
 map.on('click','poi', e => bukaTempat(e.features[0].properties, e.features[0].geometry.coordinates.slice(0,2)));
 map.on('mouseenter','poi', () => map.getCanvas().style.cursor = 'pointer');
@@ -881,9 +887,10 @@ async function fotoTempat(info, nama, titik, no){
   if (!situs) return;
   try {
     const r = await fetch('https://api.microlink.io/?url=' + encodeURIComponent(situs)); // kuota gratis harian terbatas
+    if (!r.ok) throw new Error(`Website preview: ${r.status}`);
     const gambar = (await r.json()).data?.image?.url;
     if (gambar && no === nomorKartu) tambahFoto(gambar, situs, new URL(situs).hostname, nama, titik, no);
-  } catch {} // situs tanpa gambar atau kuota habis
+  } catch (error) { console.warn('Venue website preview unavailable', error); }
 }
 
 // Chip kategori: saring tempat, ketuk lagi untuk menampilkan semuanya
@@ -1037,7 +1044,7 @@ function tambahFotoKartu(foto, nama, no){
   grup.querySelector('.grup-foto-grid').append(fig);
 }
 const hapusRute = () => { if (map.getLayer('jalur')) { map.removeLayer('jalur'); map.removeSource('jalur'); } };
-async function buka(judul, ket, titik, info){
+async function buka(judul, ket, titik, info, cariSitus = true){
   const no = ++nomorKartu, [lon,lat] = titik;
   fotoKartu = new Set();
   tujuan = {judul, titik};
@@ -1054,6 +1061,13 @@ async function buka(judul, ket, titik, info){
   tombolJalan(titik, no);
   $('galeri').textContent = t('wait');
   if (info) fotoTempat(info, judul, titik, no);
+  const punyaSitus = info?.website || info?.['contact:website'] || (Array.isArray(info?.websites) ? info.websites.length : info?.websites);
+  const cariKoordinat = /^-?\d+(?:\.\d+)?[,;\s]+-?\d+(?:\.\d+)?$/.test(judul);
+  if (cariSitus && !punyaSitus && !cariKoordinat) {
+    cariInfoOSM(judul, titik)
+      .then(tags => { if (tags && no === nomorKartu) fotoTempat(tags, judul, titik, no); })
+      .catch(error => console.warn('Place website lookup failed', error));
+  }
   const hasil = await Promise.allSettled([fotoCommons(titik, judul), fotoWikipedia(judul, titik)]);
   if (no !== nomorKartu) return;
   hasil.forEach((r,i) => {
