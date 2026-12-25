@@ -8,9 +8,6 @@ A satellite globe that runs in the browser, built as a single HTML file.
 
 Globe Satellite lets you explore Earth from space down to street level. It offers a realistic 3D globe with day and night, clouds and stars, place search, region outlines and a flat satellite map with an optional 3D tilt.
 
-**Short description (for the GitHub “About” box):**
-> Browser-based satellite globe with realistic day/night Earth, place search and region outlines. Single HTML file.
-
 ## Screenshots
 
 ![Globe Satellite on desktop and mobile](showcase-desktop-mobile.jpg)
