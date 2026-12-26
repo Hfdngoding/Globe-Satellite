@@ -47,7 +47,7 @@ Globe Satellite lets you explore Earth from space down to street level. It offer
 
 - Realistic 3D Earth or clean Blue Marble view
 - Day/night terminator, city lights, clouds, horizon glow and starfield
-- Place search with suggestions and history; global country borders and names remain visible at globe scale, including realistic 3D mode
+- Place search with suggestions and history; country borders and names are visible at globe scale in the flat views; in realistic 3D mode they fade in from about the 300 km scale (zoom 4 to 4.7)
 - Cartographic boundary hierarchy: bold solid national borders, dashed disputed borders, dotted maritime boundaries, and progressively thinner internal boundaries
 - Satellite, default and terrain map types, with a manual 3D tilt button
 - Place cards with coordinates, directions, sharing and separate place, community street-photo and 360° galleries

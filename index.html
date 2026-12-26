@@ -298,6 +298,14 @@ map.on('load', () => {
   map.addLayer({id:'pilih-alas', type:'line', source:'pilih', layout:{'line-join':'round'}, paint:{'line-color':'#fff','line-width':3.5}});
   map.addLayer({id:'pilih', type:'line', source:'pilih', layout:{'line-join':'round'}, paint:{'line-color':'#e53935','line-width':2}});
 });
+// Mode 3D realistis: batas wilayah dan nama negara muncul bertahap, mulai skala 300 km
+const MUNCUL = [4, 4.7]; // zoom mulai tampak (transparan) -> zoom tampak penuh
+function munculBertahap(){
+  const tiga = modeBumi === 'real' && jenis === 'satelit';
+  const pekat = penuh => tiga ? ['interpolate',['linear'],['zoom'], MUNCUL[0],0, MUNCUL[1],penuh] : penuh;
+  tingkatBatas.forEach(({id,level}) => map.getLayer(id) && map.setPaintProperty(id, 'line-opacity', pekat(level[0] === 2 ? 1 : 0.8)));
+  if (map.getLayer('nama-negara')) map.setPaintProperty('nama-negara', 'text-opacity', pekat(1));
+}
 $('batas').onchange = e => garis.forEach(id => map.setLayoutProperty(id,'visibility', e.target.checked ? 'visible' : 'none'));
 
 $('landsat').onchange = e => {
@@ -657,13 +665,17 @@ function pasang3D(){
     const z = map.getZoom(), aktif = modeBumi === 'real' && jenis === 'satelit' && z < 4 && map.getPitch() < 1;
     if (aktif && !dimuat) muat();
     const tampilBumi3D = aktif && siap3D[0] && siap3D[1];
+    // zoom 3,2-4: citra datar memudar masuk di atas bola 3D (tanpa layar gelap)
+    const k = tampilBumi3D ? Math.round(Math.max(0, Math.min(1, (z - 3.2)/.8)) * 100)/100 : 1;
     for (const id of ['foto','bm']) {
-      const visibilitas = jenis === 'satelit' && !tampilBumi3D ? 'visible' : 'none';
+      const visibilitas = jenis === 'satelit' && k > 0 ? 'visible' : 'none';
+      const pekat = id === 'bm' ? ['interpolate',['linear'],['zoom'],3,k,5,0] : k;
+      // ubah hanya jika beda: setPaintProperty selalu memicu 'render' lagi
+      if (map.getLayer(id) && JSON.stringify(map.getPaintProperty(id,'raster-opacity') ?? 1) !== JSON.stringify(pekat)) map.setPaintProperty(id, 'raster-opacity', pekat);
       if (map.getLayer(id) && map.getLayoutProperty(id,'visibility') !== visibilitas) map.setLayoutProperty(id,'visibility',visibilitas);
     }
     c.style.display = tampilBumi3D ? 'block' : 'none';
     if (c.style.display === 'none') return;
-    c.style.opacity = Math.min(1, (4 - z)/.8);
     const skala = Math.min(devicePixelRatio || 1, 3), w = c.clientWidth, h = c.clientHeight;
     if (c.width !== Math.round(w*skala)) c.width = Math.round(w*skala);
     if (c.height !== Math.round(h*skala)) c.height = Math.round(h*skala);
@@ -690,6 +702,7 @@ function pakaiMode(x){
   if (x === 'real' && map.getZoom() < 5.5) map.setPitch(0);
   atur3D();
   gambar3D();
+  munculBertahap();
   if (map.loaded()) cariSaya(); else map.once('idle', cariSaya);
 }
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
@@ -753,6 +766,7 @@ function pakaiJenis(x){
   dasarPolos(x, $('label').checked);
   garis.forEach(id => map.getLayer(id) && map.setPaintProperty(id, 'line-color', palet[id]));
   warnaiPeta();
+  munculBertahap();
 }
 const bukaJenis = buka => { $('jenis').hidden = !buka; $('lapis').setAttribute('aria-expanded', buka); $('lapis').setAttribute('aria-label', t('mapType')); $('tutup-jenis').setAttribute('aria-label', t('close')); };
 $('lapis').onclick = () => bukaJenis($('jenis').hidden);
