@@ -58,6 +58,7 @@ a{color:var(--aksen)}
 #tutup{position:absolute;top:8px;right:8px;width:36px;height:36px}
 .aksi{display:flex;gap:8px;overflow-x:auto}
 .aksi>*{flex:none;border:1px solid var(--garis);border-radius:18px;padding:7px 14px;text-decoration:none}
+#moda{background:transparent;color:inherit;font:inherit}
 #galeri{display:flex;gap:8px;overflow-x:auto;margin-top:10px}
 #galeri figure{margin:0;flex:none;width:160px;font-size:11px;color:var(--redup)}
 #galeri img{width:160px;height:120px;object-fit:cover;border-radius:12px}
@@ -147,7 +148,7 @@ input:disabled{opacity:.4;cursor:default}
 </div>
 </div>
 <div id="kartu" hidden><button id="tutup">✕</button><h2 id="nama"></h2><p id="alamat"></p>
-<div class="aksi"><button id="rute" data-t="route"></button><a id="jalan" target="_blank" rel="noopener" hidden>Street view</a><button id="bagi" data-t="share"></button></div>
+<div class="aksi"><select id="moda" aria-label="Mode"><option value="driving-car">🚗</option><option value="cycling-regular">🚲</option><option value="foot-walking">🚶</option></select><button id="rute" data-t="route"></button><a id="jalan" target="_blank" rel="noopener" hidden>Street view</a><button id="bagi" data-t="share"></button></div>
 <div id="galeri"></div></div>
 <button id="miring" aria-pressed="false" aria-label="3D">3D</button>
 <div id="hasil"></div>
@@ -161,7 +162,7 @@ input:disabled{opacity:.4;cursor:default}
 <div class="blok" id="baris-jam" hidden><label class="geser"><span><span data-t="sunTime"></span><output id="nilai-jam"></output></span><input type="range" id="jam" min="-12" max="12" step="0.5" value="0"></label></div>
 <button id="bumi" data-t="globe"></button>
 <h3 data-t="layers"></h3>
-<div class="blok"><label class="baris"><span data-t="names"></span><input type="checkbox" id="label" checked></label><label class="baris"><span data-t="borders"></span><input type="checkbox" id="batas" checked></label><label class="baris"><span data-t="landsat"></span><input type="checkbox" id="landsat"></label></div>
+<div class="blok"><label class="baris"><span data-t="names"></span><input type="checkbox" id="label" checked></label><label class="baris"><span data-t="borders"></span><input type="checkbox" id="batas" checked></label><label class="baris"><span>🚦 TomTom</span><input type="checkbox" id="lalin"></label><label class="baris"><span data-t="landsat"></span><input type="checkbox" id="landsat"></label></div>
 <h3 data-t="imagery"></h3>
 <div class="blok"><label class="geser"><span data-t="saturation"></span><input type="range" id="sat" min="-0.8" max="0.5" step="0.05" value="0"></label><label class="geser"><span data-t="contrast"></span><input type="range" id="kon" min="-0.4" max="0.4" step="0.05" value="0"></label><label class="geser"><span data-t="brightness"></span><input type="range" id="ter" min="0.6" max="1" step="0.05" value="1"></label><button id="reset" data-t="reset"></button></div>
 <h3 data-t="general"></h3>
@@ -1239,6 +1240,34 @@ async function fotoWikipedia(nama, [lon,lat]){
   return [];
 }
 const TOKEN_MAPILLARY = 'MLY|29416861931346089|88b8937ccff1208c7c95a5d999e1e978'; // isi dengan token klien "MLY|...", JANGAN client secret
+// Isi dengan kunci milik sendiri (terlihat publik, batasi ke domain GitHub Pages bila tersedia)
+const KUNCI_ORS = 'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjllZDliZTVjYjQ5YzQ0YzE5NmJmYTdhZDE3YzRhNjJmIiwiaCI6Im11cm11cjY0In0=';    // openrouteservice (akun HeiGIT)
+const KUNCI_TOMTOM = 'NlEjEssvft3k09MsjvbM6iXN6xVKmRS8'; // TomTom (Traffic API)
+
+// Rute: openrouteservice; khusus mobil, OSRM jadi cadangan
+async function ambilRute(moda, asal, tuju){
+  if (KUNCI_ORS) try {
+    const r = await fetch(`https://api.heigit.org/openrouteservice/v2/directions/${moda}?api_key=${encodeURIComponent(KUNCI_ORS)}&start=${asal}&end=${tuju}`, {signal:AbortSignal.timeout(12000)});
+    if (!r.ok) throw new Error(`openrouteservice: ${r.status}`);
+    const f = (await r.json()).features?.[0];
+    if (f) return {geometry:f.geometry, distance:f.properties.summary.distance || 0, duration:f.properties.summary.duration || 0};
+  } catch (error) { console.warn(error); }
+  if (moda !== 'driving-car') return null;
+  const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${asal};${tuju}?overview=full&geometries=geojson`);
+  return (await r.json()).routes?.[0] || null;
+}
+
+// Lalu lintas langsung TomTom
+$('lalin').onchange = e => {
+  if (map.getLayer('lalin')) { map.removeLayer('lalin'); map.removeSource('lalin'); }
+  if (!e.target.checked) return;
+  if (!KUNCI_TOMTOM) { e.target.checked = false; return lapor('TomTom: KUNCI_TOMTOM = ?'); }
+  map.addSource('lalin', {type:'raster', tileSize:256, maxzoom:22, attribution:'© TomTom',
+    tiles:[`https://api.tomtom.com/maps/orbis/traffic/flow/raster/tile/{z}/{x}/{y}?apiVersion=2&style=light&tileSize=256&key=${encodeURIComponent(KUNCI_TOMTOM)}`]});
+  map.addLayer({id:'lalin', type:'raster', source:'lalin', minzoom:5}, map.getLayer('nama') ? 'nama' : undefined);
+};
+$('moda').onchange = () => { hapusRute(); $('rute').onclick(); };
+
 const tahunFoto = w => { const d = new Date(w); return w && !isNaN(d) ? String(d.getFullYear()) : ''; };
 async function fotoPanoramax([lon,lat], batas = 12){
   const r = await fetch(`https://api.panoramax.xyz/api/search?place_position=${lon},${lat}&place_distance=0-500&limit=${batas}`, {signal:AbortSignal.timeout(10000)});
@@ -1301,15 +1330,15 @@ $('rute').onclick = () => {
   lapor(t('wait'));
   navigator.geolocation.getCurrentPosition(async ({coords}) => {
     try {
-      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${coords.longitude},${coords.latitude};${lon},${lat}?overview=full&geometries=geojson`);
-      const jalur = (await r.json()).routes?.[0];
+      const moda = $('moda').value;
+      const jalur = await ambilRute(moda, `${coords.longitude},${coords.latitude}`, `${lon},${lat}`);
       if (!jalur) return lapor(t('none'));
       hapusRute();
       map.addSource('jalur', {type:'geojson', data:jalur.geometry});
       map.addLayer({id:'jalur', type:'line', source:'jalur', layout:{'line-cap':'round','line-join':'round'}, paint:{'line-color':'#2f7bff','line-width':5}});
       const batas = jalur.geometry.coordinates.reduce((b,c) => b.extend(c), new maplibregl.LngLatBounds());
       map.fitBounds(batas, {padding:{top:130, bottom:Math.round(innerHeight*0.55), left:30, right:30}});
-      lapor(`🚗 ${(jalur.distance/1000).toFixed(1)} km, ${Math.round(jalur.duration/60)} min`);
+      lapor(`${$('moda').selectedOptions[0].text} ${(jalur.distance/1000).toFixed(1)} km, ${Math.round(jalur.duration/60)} min`);
     } catch { lapor(t('fail')); }
   }, cadangan, {enableHighAccuracy:true, timeout:15000});
 };
