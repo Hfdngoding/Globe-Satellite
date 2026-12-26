@@ -48,6 +48,7 @@ Globe Satellite lets you explore Earth from space down to street level. It offer
 - Realistic 3D Earth or clean Blue Marble view
 - Day/night terminator, city lights, clouds, horizon glow and starfield
 - Place search with suggestions and history; global country borders and names remain visible at globe scale, including realistic 3D mode
+- Cartographic boundary hierarchy: bold solid national borders, dashed disputed borders, dotted maritime boundaries, and progressively thinner internal boundaries
 - Satellite, default and terrain map types, with a manual 3D tilt button
 - Place cards with coordinates, directions, sharing and separate place, community street-photo and 360° galleries
 - Optional location dot, shown only when you turn it on
@@ -72,7 +73,7 @@ Open the live demo in a modern browser with an internet connection. To self-host
 
 - Imagery is **not real time**. Its age differs from place to place.
 - Place data can be incomplete, outdated or wrong.
-- Administrative boundaries come from OpenFreeMap's OpenStreetMap-based tiles; newly mapped borders appear after the provider refreshes its global dataset, not necessarily immediately.
+- Administrative boundaries and country labels come from OpenFreeMap's OpenStreetMap-based tiles. The app uses the [OpenMapTiles boundary schema](https://github.com/openmaptiles/openmaptiles/blob/master/layers/boundary/boundary.yaml) (`admin_level`, `disputed`, `maritime`) and [place schema](https://github.com/openmaptiles/openmaptiles/blob/master/layers/place/place.yaml) (`class=country`); settled national land borders are bold solid, disputed borders dashed, maritime borders dotted, and internal boundaries progressively thinner. These symbols are a map-reading aid, not legal demarcations. Newly mapped borders appear after the provider refreshes its global dataset, not necessarily immediately.
 - The stars are decorative, not a real star map.
 - The app relies on free third-party services with usage limits. The Overture tiles used here are meant for data inspection, not production use.
 - Map outlines are for reference only, not official boundaries.
