@@ -329,16 +329,35 @@ $('landsat').onchange = e => {
 };
 
 let tunda, urutan = 0;
-const tampil = daftar => $('hasil').replaceChildren(...daftar.map(([judul, ket, aksi]) => {
+// Hasil Wikidata tidak punya alamat: ambil alamat OpenStreetMap dari koordinatnya (Photon reverse)
+const TANPA_ALAMAT = /^(juga: |Wikidata$)/, cacheAlamat = new Map();
+function isiAlamat(ket, titik, pasang){
+  if (!titik || !TANPA_ALAMAT.test(ket)) return;
+  const kunci = String(titik);
+  if (!cacheAlamat.has(kunci)) cacheAlamat.set(kunci, ambilJson(`https://photon.komoot.io/reverse?lon=${titik[0]}&lat=${titik[1]}`).then(d => {
+    const p = d.features?.[0]?.properties || {};
+    const jalan = [p.street || (p.osm_key === 'highway' && p.name), p.housenumber].filter(Boolean).join(' ');
+    return [...new Set([jalan, p.district, p.city || p.county, p.state, p.postcode, p.country].filter(Boolean))].join(', ');
+  }).catch(() => { cacheAlamat.delete(kunci); return ''; }));
+  cacheAlamat.get(kunci).then(alamat => {
+    if (!alamat) return;
+    pasang(alamat);
+    let ubah = false;
+    daftarRiwayat.forEach(r => { if (String(r.titik) === kunci && TANPA_ALAMAT.test(r.ket)) { r.ket = alamat; ubah = true; } });
+    if (ubah) tulis();
+  });
+}
+const tampil = daftar => $('hasil').replaceChildren(...daftar.map(([judul, ket, aksi, titik]) => {
   const tombol = document.createElement('button'), a = document.createElement('b'), k = document.createElement('small');
   a.textContent = judul; k.textContent = ket; tombol.append(a, k); tombol.onclick = aksi;
+  isiAlamat(ket, titik, alamat => { k.textContent = alamat; });
   return tombol;
 }));
 // ganti nama yang sudah diverifikasi (cadangan bila basis data peta belum diperbarui)
 const GANTI_NAMA = [{baru:'Reliant Stadium', lama:['NRG Stadium','Houston Stadium'], ket:'Houston, Texas', titik:[-95.41083, 29.68472]}];
 const rapat = x => (x || '').normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const namaKini = n => GANTI_NAMA.find(g => g.lama.some(l => rapat(l) === rapat(n)))?.baru || n;
-const butir = (judul, ket, titik) => ({judul, titik, baris:[judul, ket, () => { $('q').value = judul; selesai(); simpan(judul, ket, titik); terbang(titik, 16.5); }]});
+const butir = (judul, ket, titik) => ({judul, titik, baris:[judul, ket, () => { $('q').value = judul; selesai(); simpan(judul, ket, titik); terbang(titik, 16.5); }, titik]});
 const dariGanti = q => rapat(q).length < 3 ? [] : GANTI_NAMA.filter(g => [g.baru, ...g.lama].some(n => rapat(n).includes(rapat(q))))
   .map(g => butir(g.baru, `${g.ket} · dulu/juga: ${g.lama.join(', ')}`, g.titik));
 const ambilJson = u => fetch(u, {signal:AbortSignal.timeout(4000)}).then(r => r.json());
@@ -1140,7 +1159,7 @@ try { daftarRiwayat = JSON.parse(localStorage.getItem('riwayat-globe')) || []; }
 const tulis = () => { try { localStorage.setItem('riwayat-globe', JSON.stringify(daftarRiwayat)); } catch {} };
 function simpan(judul, ket, titik){
   buka(judul, ket, titik);
-  daftarRiwayat = [{judul, ket, titik}, ...daftarRiwayat.filter(r => r.judul !== judul || r.ket !== ket)].slice(0,15);
+  daftarRiwayat = [{judul, ket, titik}, ...daftarRiwayat.filter(r => r.judul !== judul || String(r.titik) !== String(titik))].slice(0,15);
   tulis();
 }
 function riwayat(){
@@ -1148,7 +1167,7 @@ function riwayat(){
   $('panel').hidden = true;
   tampil([...daftarRiwayat.map(r => ['🕘 ' + r.judul, r.ket, () => {
     $('q').value = r.judul; selesai(); simpan(r.judul, r.ket, r.titik); terbang(r.titik, 16);
-  }]), [t('clear'), '', () => { daftarRiwayat = []; tulis(); $('hasil').replaceChildren(); }]]);
+  }, r.titik]), [t('clear'), '', () => { daftarRiwayat = []; tulis(); $('hasil').replaceChildren(); }]]);
 }
 $('q').onfocus = () => { if (!$('q').value.trim()) riwayat(); else $('q').select(); };
 map.on('click', () => $('hasil').replaceChildren());
@@ -1193,6 +1212,7 @@ async function buka(judul, ket, titik, info, cariSitus = true){
   hapusRute(); pin?.remove();
   pin = new maplibregl.Marker({opacityWhenCovered:'0', color:'#ea4335'}).setLngLat(titik).addTo(map);
   $('nama').textContent = judul; $('alamat').textContent = ket; $('kartu').hidden = false;
+  isiAlamat(ket, titik, alamat => { if (no === nomorKartu) $('alamat').textContent = alamat; });
   if (innerWidth <= 600 && map.project(titik).y > innerHeight * .5) map.easeTo({center:titik, offset:geserKartu(), duration:600});
   $('tutup').setAttribute('aria-label', t('close'));
   let k = $('koordinat');
