@@ -333,6 +333,74 @@ const tampil = daftar => $('hasil').replaceChildren(...daftar.map(([judul, ket, 
   a.textContent = judul; k.textContent = ket; tombol.append(a, k); tombol.onclick = aksi;
   return tombol;
 }));
+// ganti nama yang sudah diverifikasi (cadangan bila basis data peta belum diperbarui)
+const GANTI_NAMA = [{baru:'Reliant Stadium', lama:['NRG Stadium','Houston Stadium'], ket:'Houston, Texas', titik:[-95.41083, 29.68472]}];
+const rapat = x => (x || '').normalize('NFD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const namaKini = n => GANTI_NAMA.find(g => g.lama.some(l => rapat(l) === rapat(n)))?.baru || n;
+const butir = (judul, ket, titik) => ({judul, titik, baris:[judul, ket, () => { $('q').value = judul; selesai(); simpan(judul, ket, titik); terbang(titik, 16.5); }]});
+const dariGanti = q => rapat(q).length < 3 ? [] : GANTI_NAMA.filter(g => [g.baru, ...g.lama].some(n => rapat(n).includes(rapat(q))))
+  .map(g => butir(g.baru, `${g.ket} · dulu/juga: ${g.lama.join(', ')}`, g.titik));
+const ambilJson = u => fetch(u, {signal:AbortSignal.timeout(4000)}).then(r => r.json());
+const dariPhoton = async q => (await ambilJson('https://photon.komoot.io/api/?limit=5&q=' + encodeURIComponent(q))).features
+  .map(f => butir(namaKini(f.properties.name || q), [f.properties.city, f.properties.state, f.properties.country].filter(Boolean).join(', '), f.geometry.coordinates));
+// Wikidata: label = nama terbaru, alias = nama lama / nama sponsor
+async function dariWikidata(q){
+  const api = 'https://www.wikidata.org/w/api.php?format=json&origin=*&';
+  const ids = (await ambilJson(api + `action=wbsearchentities&type=item&limit=6&language=en&uselang=${bhs}&search=` + encodeURIComponent(q))).search.map(x => x.id);
+  if (!ids.length) return [];
+  const e = (await ambilJson(api + `action=wbgetentities&props=labels|aliases|claims&languages=${bhs}|en|mul&ids=` + ids.join('|'))).entities;
+  return ids.flatMap(id => {
+    const x = e[id], p = x.claims?.P625?.[0]?.mainsnak.datavalue?.value, nama = (x.labels?.[bhs] || x.labels?.en || x.labels?.mul)?.value;
+    const lain = (x.aliases?.en || []).slice(0,3).map(a => a.value).join(', ');
+    return p && nama ? [butir(namaKini(nama), lain ? 'juga: ' + lain : 'Wikidata', [p.longitude, p.latitude])] : [];
+  });
+}
+// gabungkan semua sumber dan buang hasil ganda (nama sama, jarak dekat)
+// variasi penulisan: kapital bebas, "BayArena"/"bayarena" <-> "bay arena"
+function variasi(q){
+  const kecil = x => x.toLowerCase().replace(/\s+/g,' ').trim(), asli = kecil(q);
+  const pisah = kecil(q.replace(/(\p{Ll}{2,})(?=\p{Lu}\p{Ll}{2})/gu, '$1 ').replace(/(\p{L}{2,})(stadium|stadion|arena|park|mall|plaza|center|centre|tower|field|airport|bandara)(?!\p{L})/giu, '$1 $2'));
+  const sambung = asli.split(' ').length <= 3 ? asli.replace(/ /g,'') : asli;
+  // singkatan nama jalan: "jl sudirman" -> "jalan sudirman"
+  const SINGKAT = {jl:'jalan', jln:'jalan', gg:'gang', kp:'kampung', rd:'road', ave:'avenue', blvd:'boulevard'};
+  const panjang = asli.replace(/(?<![\p{L}\p{N}])(jln|jl|gg|kp|rd|ave|blvd)(?![\p{L}\p{N}])\.?\s*/gu, (_, k) => SINGKAT[k] + ' ').trim();
+  return [...new Set([asli, panjang, pisah, sambung])];
+}
+// salah ketik: jarak edit (huruf salah, kurang, lebih, atau tertukar)
+function jarakEdit(a, b){
+  const d = Array.from({length:a.length+1}, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1] + (a[i-1] !== b[j-1]));
+    if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) d[i][j] = Math.min(d[i][j], d[i-2][j-2]+1);
+  }
+  return d[a.length][b.length];
+}
+const mirip = (a, b) => { a = rapat(a); b = rapat(b); const batas = a.length >= 9 ? 2 : a.length >= 5 ? 1 : 0; return batas > 0 && Math.abs(a.length-b.length) <= batas && jarakEdit(a, b) <= batas; };
+const KENAL = ['BayArena','Allianz Arena','Old Trafford','Anfield','Wembley Stadium','Camp Nou','Santiago Bernabeu','San Siro','Signal Iduna Park','Emirates Stadium','Etihad Stadium','Parc des Princes','Stade de France','Estadio Azteca','Maracana','MetLife Stadium','SoFi Stadium','Reliant Stadium','NRG Stadium','Gelora Bung Karno','Jatidiri Stadium','Jakarta International Stadium'];
+const betulkan = q => KENAL.find(n => rapat(n) === rapat(q)) || KENAL.find(n => mirip(q, n)) || q;
+// peringkat: kecocokan nama dulu, lalu jarak dari tengah peta
+function skor(x, q, pusat){
+  const n = rapat(x.judul);
+  const cocok = Math.max(...[q, betulkan(q), namaKini(betulkan(q))].map(c => { const k = rapat(c); return n === k ? 100 : n.startsWith(k) ? 80 : n.includes(k) ? 60 : mirip(c, x.judul) ? 50 : 0; }));
+  const rad = Math.PI/180, [lon, lat] = x.titik;
+  const km = 6371 * Math.acos(Math.min(1, Math.sin(lat*rad)*Math.sin(pusat.lat*rad) + Math.cos(lat*rad)*Math.cos(pusat.lat*rad)*Math.cos((lon-pusat.lng)*rad)));
+  return cocok - 5*Math.log10(1 + km);
+}
+const urutkan = (daftar, q) => { const pusat = map.getCenter(); return daftar.map(x => [skor(x, q, pusat), x]).sort((a,b) => b[0]-a[0]).map(a => a[1]); };
+// GeoNames (CC BY): nama desa, kota, gunung, sungai. Akun gratis punya kuota
+async function dariGeoNames(q){
+  const d = await ambilJson(`https://secure.geonames.org/searchJSON?maxRows=5&username=elzakhafid22&lang=${bhs.slice(0,2)}&q=` + encodeURIComponent(q));
+  if (d.status) console.warn('GeoNames:', d.status.message);
+  return (d.geonames || []).map(g => butir(namaKini(g.name), [g.adminName1, g.countryName, 'GeoNames'].filter(Boolean).join(', '), [Number(g.lng), Number(g.lat)]));
+}
+async function cariLain(q){
+  const [asli, ...lain] = variasi(q);
+  if (betulkan(q) !== q) lain.push(betulkan(q));
+  const hasil = await Promise.allSettled([dariWikidata(asli), dariGeoNames(variasi(betulkan(q))[1] || asli), ...lain.flatMap(v => [dariPhoton(v), dariWikidata(v)])]);
+  return [...dariGanti(q), ...hasil.flatMap(h => h.value || [])];
+}
+const unik = daftar => daftar.filter((a, i) => !daftar.slice(0,i).some(b => rapat(a.judul) === rapat(b.judul) && Math.abs(a.titik[0]-b.titik[0]) < .02 && Math.abs(a.titik[1]-b.titik[1]) < .02));
 const selesai = () => { $('hasil').replaceChildren(); $('panel').hidden = true; $('menu').setAttribute('aria-expanded', false); $('q').blur(); lapor(''); };
 $('q').oninput = () => {
   clearTimeout(tunda);
@@ -344,16 +412,20 @@ $('q').oninput = () => {
       const data = (await r.json()).features;
       if (no !== urutan) return;
       $('panel').hidden = true;
-      tampil(data.map(f => {
+      const tambahan = unik(await cariLain(q));
+      if (no !== urutan) return;
+      const saran = data.map(f => {
         const p = f.properties;
-        return [p.name || p.street || q, [p.street, p.district, p.city, p.county, p.state, p.country].filter(Boolean).join(', '), () => {
+        return [namaKini(p.name || p.street || q), [p.street, p.district, p.city, p.county, p.state, p.country].filter(Boolean).join(', '), () => {
           $('q').value = p.name || q; selesai();
           simpan(p.name || p.street || q, [p.city, p.state, p.country].filter(Boolean).join(', '), f.geometry.coordinates);
           map.getSource('pilih')?.setData({type:'FeatureCollection', features:[]});
           terbang(f.geometry.coordinates, 16);
           if (p.osm_type === 'R') tampilkanBatas(p.osm_id);
         }];
-      }));
+      });
+      const dasar = saran.map((baris, i) => ({judul:baris[0], titik:data[i].geometry.coordinates, baris}));
+      tampil(urutkan(unik([...tambahan, ...dasar]), q).map(x => x.baris));
     } catch {}
   }, 400);
 };
@@ -378,15 +450,17 @@ $('cari').onsubmit = async e => {
     selesai(); buka(q, '', titik); return terbang(titik, 17);
   }
   try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&polygon_geojson=1&polygon_threshold=0.0005&accept-language=' + bhs + '&q=' + encodeURIComponent(q));
-    const data = await r.json();
+    const [osm, lain] = await Promise.all([
+      ambilJson('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&polygon_geojson=1&polygon_threshold=0.0005&accept-language=' + bhs + '&q=' + encodeURIComponent(q)).catch(() => null),
+      cariLain(q)]);
     const lokal = cariLokal(q);
-    if (!data.length && !lokal.length) return lapor(t('none'));
-    if (lokal.length) { lapor(''); tampil([...lokal, ...data.map(d => [d.name || d.display_name.split(',')[0], d.display_name, () => pilih(d)])]); $('panel').hidden = true; return; }
+    const data = (osm || []).map(d => ({judul:namaKini(d.name || d.display_name.split(',')[0]), titik:[+d.lon, +d.lat], d}));
+    data.forEach(x => x.baris = [x.judul, x.d.display_name, () => pilih(x.d)]);
+    const semua = urutkan(unik([...lokal.map(b => ({judul:b[0], titik:b.titik, baris:b})), ...lain, ...data]), q).map(x => x.baris);
+    if (!semua.length) return lapor(t(osm ? 'none' : 'fail'));
     lapor('');
-    if (data.length === 1) return pilih(data[0]);
-    tampil(data.map(d => [d.name || d.display_name.split(',')[0], d.display_name, () => pilih(d)]));
-    $('panel').hidden = true;
+    if (semua.length === 1) return semua[0][2]();
+    tampil(semua); $('panel').hidden = true;
   } catch { lapor(t('fail')); }
 };
 
@@ -566,7 +640,16 @@ function pasang3D(){
   const U = n => gl.getUniformLocation(prog, n);
   const lebar = gl.getParameter(gl.MAX_TEXTURE_SIZE) >= 8192 ? 8192 : 4096;
   const wms = (layer) => `https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${layer}&STYLES=&CRS=EPSG:4326&BBOX=-90,-180,90,180&WIDTH=${lebar}&HEIGHT=${lebar/2}&FORMAT=image/jpeg`;
-  let dimuat = false;
+  let dimuat = false, gerbang = false;
+  // pergantian tekstur: potret bingkai lama lalu dilebur, tidak "meloncat"
+  const halus = ubah => {
+    if (!gerbang || c.style.display === 'none') return ubah();
+    gambar3D();
+    const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0);
+    o.style.cssText = c.style.cssText + ';transition:opacity .45s ease';
+    c.after(o); ubah(); o.offsetWidth; o.style.opacity = 0;
+    map.once('movestart', () => o.remove()); setTimeout(() => o.remove(), 500);
+  };
   const siap3D = [false, false];
   // elevasi: 64 petak terrarium (zoom 3) dirangkai, lalu disimpan sebagai tekstur tinggi 2048x2048
   const muatRelief = async () => {
@@ -587,8 +670,7 @@ function pasang3D(){
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.uniform1i(U('tinggi'), 3); gl.uniform1f(U('adaRelief'), 1);
-      gambar3D();
+      halus(() => { gl.activeTexture(gl.TEXTURE3); gl.uniform1f(U('adaRelief'), 1); gambar3D(); });
     } catch {} // tanpa data elevasi, globe tetap tampil tanpa relief
   };
   gl.uniform1i(U('tinggi'), 3);
@@ -631,7 +713,7 @@ function pasang3D(){
     for (const ambil of urutan) {
       try {
         const hasil = await ambil();
-        if (no === nomorAwan) pasangAwan(hasil);
+        if (no === nomorAwan) halus(() => pasangAwan(hasil));
         return;
       } catch {}
     }
@@ -641,8 +723,7 @@ function pasang3D(){
   pasangAwan(null); // awan kosong dulu agar bumi tidak menunggu awan
   const muat = () => {
     dimuat = true;
-    muatAwan();
-    muatRelief();
+    const tunggu = [muatAwan(), muatRelief()];
     // tampil seketika dari gambar kecil bawaan, lalu dipertajam di belakang layar
     // gambar bawaan tampil bersama; versi tajam siang dan malam juga ditukar dalam satu bingkai
     const teksturBumi = [gl.createTexture(), gl.createTexture()], nama = ['siang', 'malam'];
@@ -658,15 +739,17 @@ function pasang3D(){
       });
       gambar3D();
     };
-    Promise.all(nama.map(n => gambarUrl(AWAL[n]))).then(g => { if (!tajam) pasangBumi(g); }).catch(() => {});
-    const muatTajam = layer => gambarUrl(wms(layer)).catch(() => gambarUrl(wms(layer).replace('WIDTH=8192&HEIGHT=4096', 'WIDTH=4096&HEIGHT=2048')));
-    Promise.all(['BlueMarble_ShadedRelief_Bathymetry', 'VIIRS_CityLights_2012'].map(muatTajam))
-      .then(g => { tajam = true; pasangBumi(g); }).catch(() => {}); // gagal: tetap memakai gambar bawaan
+    const dasar = Promise.all(nama.map(n => gambarUrl(AWAL[n]))).then(g => { if (!tajam) pasangBumi(g); }).catch(() => {});
+    // tampil sekali jadi: tunggu awan + relief paling lama 0,9 detik
+    dasar.then(() => Promise.race([Promise.allSettled(tunggu), new Promise(ok => setTimeout(ok, 900))])).then(() => { gerbang = true; gambar3D(); });
+    const muatTajam = w => layer => gambarUrl(wms(layer).replace(/WIDTH=\d+&HEIGHT=\d+/, `WIDTH=${w}&HEIGHT=${w/2}`));
+    const tahap = w => Promise.all(['BlueMarble_ShadedRelief_Bathymetry', 'VIIRS_CityLights_2012'].map(muatTajam(w))).then(g => { tajam = true; halus(() => pasangBumi(g)); });
+    tahap(4096).then(() => lebar > 4096 && tahap(lebar)).catch(() => {}); // gagal: tetap memakai yang sudah ada
   };
   gambar3D = () => {
     const z = map.getZoom(), aktif = modeBumi === 'real' && jenis === 'satelit' && z < 4 && map.getPitch() < 1;
     if (aktif && !dimuat) muat();
-    const tampilBumi3D = aktif && siap3D[0] && siap3D[1];
+    const tampilBumi3D = aktif && gerbang && siap3D[0] && siap3D[1];
     // zoom 3,2-4: citra datar memudar masuk di atas bola 3D (tanpa layar gelap)
     const k = tampilBumi3D ? Math.round(Math.max(0, Math.min(1, (z - 3.2)/.8)) * 100)/100 : 1;
     for (const id of ['foto','bm']) {
@@ -676,6 +759,7 @@ function pasang3D(){
       if (map.getLayer(id) && JSON.stringify(map.getPaintProperty(id,'raster-opacity') ?? 1) !== JSON.stringify(pekat)) map.setPaintProperty(id, 'raster-opacity', pekat);
       if (map.getLayer(id) && map.getLayoutProperty(id,'visibility') !== visibilitas) map.setLayoutProperty(id,'visibility',visibilitas);
     }
+    if (tampilBumi3D && c.style.display === 'none') c.animate([{opacity:0},{opacity:1}], {duration:350, easing:'ease-out'});
     c.style.display = tampilBumi3D ? 'block' : 'none';
     if (c.style.display === 'none') return;
     const skala = Math.min(devicePixelRatio || 1, 3), w = c.clientWidth, h = c.clientHeight;
@@ -692,6 +776,7 @@ function pasang3D(){
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   map.on('render', gambar3D);
+  setTimeout(() => { if (!dimuat && !navigator.connection?.saveData) muat(); }, 1500); // pramuat agar 3D terbuka seketika
   setInterval(gambar3D, 60000);
   pakaiMode(modeBumi);
 }
@@ -1114,6 +1199,10 @@ async function buka(judul, ket, titik, info, cariSitus = true){
   const teks = `${lat.toFixed(6)}, ${lon.toFixed(6)}`;
   k.textContent = '📋 ' + teks;
   k.onclick = () => navigator.clipboard?.writeText(teks).then(() => { k.textContent = '✓ ' + teks; }).catch(() => {});
+  let lp = $('lapor-nama');
+  if (!lp) { lp = Object.assign(document.createElement('a'), {id:'lapor-nama', target:'_blank', rel:'noopener'}); lp.style.cssText = 'display:block;margin:6px 0;font-size:13px;color:inherit;text-decoration:underline'; k.after(lp); }
+  lp.textContent = bhs.startsWith('id') ? 'Lapor nama salah' : 'Report a wrong name';
+  lp.href = `https://www.openstreetmap.org/note/new#map=18/${lat.toFixed(6)}/${lon.toFixed(6)}`;
   tombolJalan(titik, no);
   $('galeri').textContent = t('wait');
   if (info) fotoTempat(info, judul, titik, no);
@@ -1357,16 +1446,17 @@ function ikonUntuk(kat){
 
 // Cari juga di antara tempat yang sudah dimuat peta (Overture dan OpenStreetMap)
 function cariLokal(q){
-  const kata = q.toLowerCase(), hasil = new Map();
+  const kata = rapat(q), hasil = new Map();
   for (const [sumber, lapisan] of [['overture','place'], ['adm','poi']]) {
     if (!map.getSource(sumber)) continue;
     for (const f of map.querySourceFeatures(sumber, {sourceLayer:lapisan})) {
       const nama = sumber === 'overture' ? namaOv(f.properties) : f.properties.name;
-      if (!nama || !nama.toLowerCase().includes(kata) || hasil.size >= 20) continue;
+      if (!nama || !(rapat(nama).includes(kata) || rapat(namaKini(nama)).includes(kata) || mirip(q, nama)) || hasil.size >= 20) continue;
       const titik = f.geometry.coordinates.slice(0,2);
-      hasil.set(nama + titik[0].toFixed(4) + titik[1].toFixed(4), [nama, `${titik[1].toFixed(5)}, ${titik[0].toFixed(5)}`, () => {
+      hasil.set(nama + titik[0].toFixed(4) + titik[1].toFixed(4), [namaKini(nama), `${titik[1].toFixed(5)}, ${titik[0].toFixed(5)}`, () => {
         selesai(); simpan(nama, '', titik); terbang(titik, 17);
       }]);
+      hasil.get(nama + titik[0].toFixed(4) + titik[1].toFixed(4)).titik = titik;
     }
   }
   return [...hasil.values()];
