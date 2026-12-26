@@ -229,7 +229,7 @@ const map = new maplibregl.Map({
       dem:{type:'raster-dem', tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding:'terrarium', tileSize:256, maxzoom:14, attribution:'Mapzen, AWS Terrain Tiles'}},
     layers:[{id:'foto',type:'raster',source:'foto'},
       {id:'bayang',type:'hillshade',source:'dem',layout:{visibility:'none'},paint:{'hillshade-exaggeration':0.35}},
-      {id:'nama',type:'raster',source:'nama',minzoom:4,maxzoom:15}]}
+      {id:'nama',type:'raster',source:'nama',minzoom:0,maxzoom:15}]}
 });
 map.on('error', e => {
   console.warn(e.error);
@@ -256,14 +256,17 @@ function tautan(){
 }
 map.on('moveend', tautan); tautan();
 
-const garis = ['batas-negara','batas-provinsi','batas-kab','batas-kec','batas-desa'];
+const tingkatBatas = [
+  [[2],0,2], [[3,4],3,1.4], [[5],7,1.2], [[6],9,1], [[7,8],11,0.8], [[9],13,0.7], [[10],14,0.7], [[11,12],15,0.7]
+];
+const garis = ['batas-negara','batas-provinsi','batas-kab','batas-kec','batas-desa','batas-admin-9','batas-admin-10','batas-admin-11'];
 map.on('load', () => {
   map.addSource('adm', {type:'vector', url:'https://tiles.openfreemap.org/planet'});
-  [[[2],4,'#fff',2], [[3,4],3,'#ffd166',1.4], [[5],7,'#ff8fab',1.2], [[6],9,'#7ee787',1], [[7,8],11,'#8fd3ff',0.8]].forEach(([lv,min,warna,lebar],i) =>
+  tingkatBatas.forEach(([lv,min,lebar],i) =>
     map.addLayer({id:garis[i], type:'line', source:'adm', 'source-layer':'boundary', minzoom:min,
       layout:{'line-join':'round', 'line-cap':'round'},
-      filter:['all', ['match',['get','admin_level'],lv,true,false], ['!=',['get','maritime'],1]],
-      paint:{'line-color':'#fff','line-width':['interpolate',['linear'],['zoom'],min,lebar*.6,14,lebar,18,lebar*1.3]}}));
+      filter:['all', ['match',['to-number',['get','admin_level'],-1],lv,true,false], ['!=',['get','maritime'],1]],
+      paint:{'line-color':'#fff','line-width':['interpolate',['linear'],['zoom'],min,lebar*0.6,14,lebar,18,lebar*1.3]}}));
   map.addSource('pilih', {type:'geojson', tolerance:0, maxzoom:18, data:{type:'FeatureCollection', features:[]}});
   map.addLayer({id:'pilih-alas', type:'line', source:'pilih', layout:{'line-join':'round'}, paint:{'line-color':'#fff','line-width':3.5}});
   map.addLayer({id:'pilih', type:'line', source:'pilih', layout:{'line-join':'round'}, paint:{'line-color':'#e53935','line-width':2}});
@@ -510,7 +513,7 @@ function matahariKini(geserJam){
 function pasang3D(){
   const c = document.createElement('canvas');
   c.id = 'bumi3d'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
-  map.getCanvas().after(c);
+  map.getCanvas().before(c);
   const gl = c.getContext('webgl');
   if (!gl) return lapor(t('err'));
   const prog = gl.createProgram();
@@ -626,7 +629,12 @@ function pasang3D(){
   gambar3D = () => {
     const z = map.getZoom(), aktif = modeBumi === 'real' && jenis === 'satelit' && z < 4 && map.getPitch() < 1;
     if (aktif && !dimuat) muat();
-    c.style.display = aktif && siap3D[0] && siap3D[1] ? 'block' : 'none';
+    const tampilBumi3D = aktif && siap3D[0] && siap3D[1];
+    for (const id of ['foto','bm']) {
+      const visibilitas = jenis === 'satelit' && !tampilBumi3D ? 'visible' : 'none';
+      if (map.getLayer(id) && map.getLayoutProperty(id,'visibility') !== visibilitas) map.setLayoutProperty(id,'visibility',visibilitas);
+    }
+    c.style.display = tampilBumi3D ? 'block' : 'none';
     if (c.style.display === 'none') return;
     c.style.opacity = Math.min(1, (4 - z)/.8);
     const skala = Math.min(devicePixelRatio || 1, 3), w = c.clientWidth, h = c.clientHeight;
@@ -693,8 +701,8 @@ map.on('pitchend', () => { atur3D(); $('miring').setAttribute('aria-pressed', ma
 
 let siap = false;
 const warnaGaris = {
-  gelap: Array(5).fill('#ffffff'), // netral, agar tidak terlihat seperti jalan berwarna
-  terang: Array(5).fill('#8a8f98')
+  gelap: Array(garis.length).fill('#ffffff'), // netral, agar tidak terlihat seperti jalan berwarna
+  terang: Array(garis.length).fill('#8a8f98')
 };
 function pakaiJenis(x){
   jenis = x;
