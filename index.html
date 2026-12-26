@@ -210,7 +210,7 @@ document.getElementById('tutup-menu').onclick = () => {
   document.getElementById('panel').hidden = true;
   document.getElementById('menu').setAttribute('aria-expanded', false);
 };
-let jedaPesan, petaTerakhir = 0;
+let jedaPesan;
 const lapor = pesan => {
   const el = document.getElementById('status');
   el.textContent = pesan; clearTimeout(jedaPesan);
@@ -231,11 +231,13 @@ const map = new maplibregl.Map({
       {id:'bayang',type:'hillshade',source:'dem',layout:{visibility:'none'},paint:{'hillshade-exaggeration':0.35}},
       {id:'nama',type:'raster',source:'nama',minzoom:6,maxzoom:15}]}
 });
-map.on('error', e => {
-  console.warn(e.error);
-  if (e.sourceId?.startsWith('ls') || e.sourceId === 'dem' || Date.now() - petaTerakhir < 30000) return;
-  petaTerakhir = Date.now(); lapor(t('mapErr'));
-});
+// petak peta yang gagal dimuat tidak memunculkan notif; dicatat di konsol saja
+map.on('error', e => console.warn('peta gagal dimuat:', e.sourceId || '-', e.error));
+// notif hanya saat perangkat offline; hilang sendiri saat tersambung lagi
+const kabarOffline = () => { if (!navigator.onLine) lapor(t('mapErr')); };
+addEventListener('offline', kabarOffline);
+addEventListener('online', () => { if (document.getElementById('status').textContent === t('mapErr')) lapor(''); });
+kabarOffline();
 map.addControl(new maplibregl.NavigationControl(), 'top-right');
 map.addControl(new maplibregl.ScaleControl(), 'bottom-left');
 
